@@ -1,0 +1,41 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { AppController } from './app.controller';
+import { AppService } from './app.service';
+import { NotificationsModule } from './notifications/notifications.module';
+import { AuthModule } from './auth/auth.module';
+import { DatabaseModule } from './database/database.module';
+import { OrganizationsModule } from './organizations/organizations.module';
+import { UsersModule } from './users/users.module';
+import { AthletesModule } from './athletes/athletes.module';
+import { SubscriptionPlansModule } from './subscription-plans/subscription-plans.module';
+import { SubscriptionsModule } from './subscriptions/subscriptions.module';
+import { PaymentsModule } from './payments/payments.module';
+import { AttendanceModule } from './attendance/attendance.module';
+import { DashboardModule } from './dashboard/dashboard.module';
+import { BadgesPerformanceModule } from './badges-performance/badges-performance.module';
+import { PortalsModule } from './portals/portals.module';
+import { CategoriesModule } from './categories/categories.module';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    NotificationsModule,
+    DatabaseModule,
+    OrganizationsModule,
+    AuthModule,
+    UsersModule,
+    AthletesModule,
+    SubscriptionPlansModule,
+    SubscriptionsModule,
+    PaymentsModule,
+    AttendanceModule,
+    DashboardModule,
+    BadgesPerformanceModule,
+    PortalsModule,
+    CategoriesModule,
+  ],
+  controllers: [AppController],
+  providers: [AppService],
+})
+export class AppModule {}
