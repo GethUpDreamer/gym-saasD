@@ -27,8 +27,7 @@ export class UsersService {
     private readonly notifications: NotificationService,
   ) {
     const rounds = Number(config.get('BCRYPT_ROUNDS'));
-    this.bcryptRounds =
-      Number.isFinite(rounds) && rounds >= 4 ? rounds : 10;
+    this.bcryptRounds = Number.isFinite(rounds) && rounds >= 4 ? rounds : 10;
   }
 
   async create(organizationId: string, dto: CreateUserDto): Promise<User> {

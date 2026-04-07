@@ -4,11 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import {
-  LessThanOrEqual,
-  MoreThanOrEqual,
-  Repository,
-} from 'typeorm';
+import { LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
 import { Athlete } from '../athletes/entities/athlete.entity';
 import { Payment } from '../payments/entities/payment.entity';
 import {
@@ -132,7 +128,9 @@ export class SubscriptionsService {
         where: { id: dto.planId, organizationId },
       });
       if (!next) {
-        throw new NotFoundException(`Subscription plan ${dto.planId} not found`);
+        throw new NotFoundException(
+          `Subscription plan ${dto.planId} not found`,
+        );
       }
       plan = next;
       sub.plan = next;

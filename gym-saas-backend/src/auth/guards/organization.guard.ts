@@ -20,9 +20,10 @@ export class OrganizationGuard implements CanActivate {
     if (!user) {
       throw new ForbiddenException('User not authenticated');
     }
-    const requestPath = (req as { originalUrl?: string; url?: string }).originalUrl
-      ?? (req as { originalUrl?: string; url?: string }).url
-      ?? '';
+    const requestPath =
+      (req as { originalUrl?: string; url?: string }).originalUrl ??
+      (req as { originalUrl?: string; url?: string }).url ??
+      '';
     if (!requestPath.startsWith('/org/')) {
       return true;
     }
@@ -43,10 +44,11 @@ export class OrganizationGuard implements CanActivate {
 
     for (const orgCandidate of [orgFromParam, orgFromBody, orgFromQuery]) {
       if (orgCandidate && orgCandidate !== user.organizationId) {
-        throw new ForbiddenException('Cross-organization access is not allowed');
+        throw new ForbiddenException(
+          'Cross-organization access is not allowed',
+        );
       }
     }
     return true;
   }
 }
-

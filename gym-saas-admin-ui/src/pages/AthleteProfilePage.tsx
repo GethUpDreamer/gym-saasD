@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import type { Athlete } from '../types/api';
-import { fetchAthletes } from '../services/athletes.service';
+import { fetchAthleteById } from '../services/athletes.service';
 import { api, getApiErrorMessage } from '../services/api';
 import { useAuth } from '../auth/auth-context';
 
@@ -56,14 +56,9 @@ export default function AthleteProfilePage() {
       setLoading(true);
       setError(null);
       try {
-        const list = await fetchAthletes();
-        const found = list.find((a) => a.id === id);
+        const found = await fetchAthleteById(id);
         if (!cancelled) {
-          if (!found) {
-            setError('Athlete not found.');
-          } else {
-            setAthlete(found);
-          }
+          setAthlete(found);
         }
       } catch (err) {
         if (!cancelled) {
@@ -101,7 +96,7 @@ export default function AthleteProfilePage() {
     setError(null);
     try {
       const payload = buildEditPayload(editForm);
-      const res = await api.patch<Athlete>(`/athletes/${id}`, payload);
+      const res = await api.patch<Athlete>(`/org/athletes/${id}`, payload);
       setAthlete(res.data);
       setEditOpen(false);
     } catch (err) {
@@ -149,7 +144,7 @@ export default function AthleteProfilePage() {
     <div className="space-y-5">
       <button
         type="button"
-        onClick={() => navigate('/athletes')}
+        onClick={() => navigate('/org/athletes')}
         className="inline-flex items-center text-xs font-medium text-zinc-400 hover:text-zinc-200"
       >
         ← Back to athletes

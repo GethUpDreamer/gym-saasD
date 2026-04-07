@@ -7,12 +7,9 @@ export function SystemPortal() {
 }
 
 export function OrganizationPortal() {
-  return applyDecorators(
-    Roles(UserRole.ADMIN, UserRole.COACH, UserRole.STAFF),
-  );
+  return applyDecorators(Roles(UserRole.ADMIN, UserRole.COACH, UserRole.STAFF));
 }
 
 export function AthletePortal() {
   return applyDecorators(Roles(UserRole.ATHLETE));
 }
-

@@ -1,4 +1,6 @@
 import {
+  IsBoolean,
+  IsDateString,
   IsEmail,
   IsNotEmpty,
   IsOptional,
@@ -39,4 +41,17 @@ export class CreateOrganizationDto {
   @IsOptional()
   @IsUUID()
   categoryId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  subscriptionPlan?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+
+  @IsOptional()
+  @IsDateString()
+  subscriptionEndDate?: string;
 }

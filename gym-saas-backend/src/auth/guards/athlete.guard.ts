@@ -23,7 +23,9 @@ export class AthleteGuard implements CanActivate {
     if (user.role !== UserRole.ATHLETE) return true;
 
     if (!user.athleteId) {
-      throw new ForbiddenException('Athlete user is not linked to athlete profile');
+      throw new ForbiddenException(
+        'Athlete user is not linked to athlete profile',
+      );
     }
 
     const targetAthleteId = req.params?.athleteId;
@@ -33,4 +35,3 @@ export class AthleteGuard implements CanActivate {
     return true;
   }
 }
-

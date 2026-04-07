@@ -1,6 +1,13 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { Subscription } from '../subscriptions/entities/subscription.entity';
+import { SubscriptionStatus } from '../subscriptions/enums/subscription-status.enum';
+import {
+  addUtcDays,
+  utcTodayDateString,
+} from '../dashboard/utils/dashboard-dates';
+import type { AthleteDuePaymentDto } from './dto/athlete-due-payment.dto';
 import { CreateAthleteDto } from './dto/create-athlete.dto';
 import { UpdateAthleteDto } from './dto/update-athlete.dto';
 import { Athlete } from './entities/athlete.entity';
@@ -11,9 +18,14 @@ export class AthletesService {
   constructor(
     @InjectRepository(Athlete)
     private readonly athletes: Repository<Athlete>,
+    @InjectRepository(Subscription)
+    private readonly subscriptions: Repository<Subscription>,
   ) {}
 
-  async create(organizationId: string, dto: CreateAthleteDto): Promise<Athlete> {
+  async create(
+    organizationId: string,
+    dto: CreateAthleteDto,
+  ): Promise<Athlete> {
     const athlete = this.athletes.create({
       organizationId,
       firstName: dto.firstName.trim(),
@@ -47,11 +59,93 @@ export class AthletesService {
     return this.athletes.save(athlete);
   }
 
-  async findAll(organizationId: string): Promise<Athlete[]> {
+  async findAll(
+    organizationId: string,
+    opts?: { filter?: 'all' | 'active' },
+  ): Promise<Athlete[]> {
+    const where =
+      opts?.filter === 'active'
+        ? { organizationId, status: AthleteStatus.ACTIVE }
+        : { organizationId };
     return this.athletes.find({
-      where: { organizationId },
+      where,
       order: { createdAt: 'DESC' },
     });
+  }
+
+  /**
+   * Latest ACTIVE/EXPIRED subscription per athlete; due if expired by date/status
+   * or ACTIVE with end date within the next 5 UTC days (inclusive).
+   */
+  async findDuePayments(
+    organizationId: string,
+  ): Promise<AthleteDuePaymentDto[]> {
+    const today = utcTodayDateString();
+    const soon = addUtcDays(today, 5);
+
+    const rows = await this.subscriptions.manager.query<
+      {
+        athleteId: string;
+        endDate: string | Date;
+        status: string;
+        firstName: string;
+        lastName: string;
+        phone: string;
+      }[]
+    >(
+      `
+      SELECT DISTINCT ON (s."athleteId")
+        s."athleteId" AS "athleteId",
+        s."endDate" AS "endDate",
+        s.status AS status,
+        a."firstName" AS "firstName",
+        a."lastName" AS "lastName",
+        a.phone AS phone
+      FROM subscriptions s
+      INNER JOIN athletes a
+        ON a.id = s."athleteId" AND a."organizationId" = s."organizationId"
+      WHERE s."organizationId" = $1
+        AND s.status IN ($2, $3)
+      ORDER BY s."athleteId", s."endDate" DESC
+    `,
+      [organizationId, SubscriptionStatus.ACTIVE, SubscriptionStatus.EXPIRED],
+    );
+
+    const out: AthleteDuePaymentDto[] = [];
+    for (const r of rows) {
+      const end =
+        typeof r.endDate === 'string'
+          ? r.endDate.slice(0, 10)
+          : (r.endDate as Date).toISOString().slice(0, 10);
+
+      const expiredByStatus = r.status === SubscriptionStatus.EXPIRED;
+      const expiredByDate = end < today;
+      const isExpired = expiredByStatus || expiredByDate;
+
+      const isExpiringSoon =
+        r.status === SubscriptionStatus.ACTIVE && end >= today && end <= soon;
+
+      if (!isExpired && !isExpiringSoon) {
+        continue;
+      }
+
+      out.push({
+        athleteId: r.athleteId,
+        name: `${r.firstName} ${r.lastName}`.trim(),
+        phone: r.phone,
+        subscriptionEndDate: end,
+        status: isExpired ? 'EXPIRED' : 'EXPIRING_SOON',
+      });
+    }
+
+    out.sort((a, b) => {
+      const rank = (s: string) => (s === 'EXPIRED' ? 0 : 1);
+      const d = rank(a.status) - rank(b.status);
+      if (d !== 0) return d;
+      return a.subscriptionEndDate.localeCompare(b.subscriptionEndDate);
+    });
+
+    return out;
   }
 
   async findOne(organizationId: string, id: string): Promise<Athlete> {
@@ -93,9 +187,7 @@ export class AthletesService {
     }
     if (dto.address !== undefined) {
       athlete.address =
-        dto.address === null || dto.address === ''
-          ? null
-          : dto.address.trim();
+        dto.address === null || dto.address === '' ? null : dto.address.trim();
     }
     if (dto.emergencyContactName !== undefined) {
       athlete.emergencyContactName =
@@ -147,15 +239,11 @@ export class AthletesService {
     }
     if (dto.goal !== undefined) {
       athlete.goal =
-        dto.goal === null || dto.goal === ''
-          ? null
-          : dto.goal.trim();
+        dto.goal === null || dto.goal === '' ? null : dto.goal.trim();
     }
     if (dto.notes !== undefined) {
       athlete.notes =
-        dto.notes === null || dto.notes === ''
-          ? null
-          : dto.notes.trim();
+        dto.notes === null || dto.notes === '' ? null : dto.notes.trim();
     }
     if (dto.injuries !== undefined) {
       athlete.injuries =

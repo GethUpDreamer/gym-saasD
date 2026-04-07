@@ -23,4 +23,3 @@ export class OrganizationController {
     return { overview, revenue, attendance };
   }
 }
-

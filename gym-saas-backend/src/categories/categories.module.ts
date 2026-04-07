@@ -11,4 +11,3 @@ import { Category } from './entities/category.entity';
   exports: [TypeOrmModule, CategoriesService],
 })
 export class CategoriesModule {}
-

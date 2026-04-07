@@ -37,9 +37,20 @@ docker volume create gym-saas-postgres-data
 docker compose up --build -d
 ```
 
+### Docker Hub fails with `IPv6` / `network is unreachable`
+
+If builds fail on `Head "https://registry-1.docker.io/...": dial tcp [...]:443: connect: network is unreachable`, Docker is usually trying **IPv6** to reach Docker Hub and your machine has no working IPv6 route.
+
+Try one of these (Linux):
+
+- **Prefer IPv4 for name resolution** — edit `/etc/gai.conf` and uncomment (or add) a line so IPv4 is preferred, e.g. `precedence ::ffff:0:0/96  100`, then retry `docker compose up --build -d`.
+- **Docker Engine** — in `/etc/docker/daemon.json` set `"ipv6": false` (and restart Docker). Exact keys depend on your Docker version; see [Docker daemon docs](https://docs.docker.com/config/daemon/).
+- **Pre-pull on a working network** — `docker pull node:20-alpine`, `docker pull postgres:16`, etc., then run compose again.
+- **Compose** — this repo sets `network: host` on **build** so pulls can use the host network stack (mainly helps on Linux). On Docker Desktop (Windows/macOS), if builds misbehave, remove the `network: host` lines under each `build:` in `docker-compose.yml`.
+
 4. Open apps:
 - Frontend: [http://localhost:5173](http://localhost:5173)
-- Backend API: [http://localhost:3000](http://localhost:3000)
+- Backend API: [http://localhost:3001](http://localhost:3001) (mapped from container port 3000 to avoid clashes with other apps on host `:3000`)
 - pgAdmin: [http://localhost:5050](http://localhost:5050)
 
 5. Seed SUPER_ADMIN user:
@@ -110,8 +121,8 @@ Mail config (optional):
 - `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASS`, `MAIL_FROM`, `MAIL_ENABLED`
 
 Frontend API URL:
-- Docker mode uses `VITE_API_URL=http://localhost:3000` (already in compose)
-- Local mode can use same value
+- Docker mode uses `VITE_API_URL=http://localhost:3001` (already in compose; matches backend host port)
+- Local dev with backend on `3000`: set `VITE_API_URL=http://localhost:3000` (or match your backend port)
 
 ## Role/Portal Routing
 
@@ -160,6 +171,6 @@ docker volume create gym-saas-postgres-data
   - use correct organization id/email/password
 
 - If frontend shows network error:
-  - confirm backend is reachable at `http://localhost:3000`
-  - confirm frontend uses `VITE_API_URL=http://localhost:3000`
+  - confirm backend is reachable (Docker: `http://localhost:3001`; local dev often `http://localhost:3000`)
+  - confirm `VITE_API_URL` matches that URL
 

@@ -77,4 +77,3 @@ export class CategoriesService {
     await this.categories.save(category);
   }
 }
-

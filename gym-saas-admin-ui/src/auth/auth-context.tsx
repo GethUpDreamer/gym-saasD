@@ -1,6 +1,23 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { api } from '../services/api';
-import { getAccessToken, getOrganizationId, getUser, setAccessToken, setOrganizationId, setUser, clearAccessToken, clearOrganizationId, clearUser } from './auth-storage';
+import {
+  getAccessToken,
+  getOrganizationId,
+  getUser,
+  setAccessToken,
+  setOrganizationId,
+  setUser,
+  clearAccessToken,
+  clearOrganizationId,
+  clearUser,
+} from './auth-storage';
 import type { Organization, User, UserRole } from '../types/api';
 
 type AuthState = {
@@ -8,6 +25,9 @@ type AuthState = {
   user: User | null;
   organization: Organization | null;
   loading: boolean;
+  /** RBAC keys for org users; empty when SUPER_ADMIN or not loaded. */
+  effectivePermissions: string[];
+  permissionsLoading: boolean;
 };
 
 type AuthContextValue = AuthState & {
@@ -17,6 +37,7 @@ type AuthContextValue = AuthState & {
   logout: () => void;
   refreshProfile: () => Promise<void>;
   hasRole: (role: UserRole) => boolean;
+  hasPermission: (permissionKey: string) => boolean;
 };
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -25,13 +46,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<string | null>(getAccessToken());
   const [user, setUserState] = useState<User | null>(getUser<User>());
   const [organization, setOrganization] = useState<Organization | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [effectivePermissions, setEffectivePermissions] = useState<string[]>([]);
+  const [permissionsLoading, setPermissionsLoading] = useState(false);
+  /** True until the first /users/me completes when a token exists (avoids wrong portal routes while user is still null). */
+  const [loading, setLoading] = useState(() => Boolean(getAccessToken()));
 
   const organizationId = useMemo(() => getOrganizationId(), []);
 
   async function refreshProfile() {
     if (!token) return;
     setLoading(true);
+    setPermissionsLoading(true);
     try {
       const me = await api.get<User>('/users/me');
       setUserState(me.data);
@@ -42,8 +67,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!isSuperAdmin && orgId) {
         const org = await api.get<Organization>(`/organizations/${orgId}`);
         setOrganization(org.data);
+        try {
+          const pr = await api.get<{ keys: string[] }>(
+            '/org/rbac/me/effective-permissions',
+          );
+          setEffectivePermissions(pr.data.keys ?? []);
+        } catch {
+          setEffectivePermissions([]);
+        }
       } else {
         setOrganization(null);
+        setEffectivePermissions([]);
       }
     } catch {
       // If token is stale/invalid or requests fail, clear local auth and force re-login.
@@ -53,14 +87,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setToken(null);
       setUserState(null);
       setOrganization(null);
+      setEffectivePermissions([]);
     } finally {
       setLoading(false);
+      setPermissionsLoading(false);
     }
   }
 
   useEffect(() => {
     if (token) {
       void refreshProfile();
+    } else {
+      setLoading(false);
+      setPermissionsLoading(false);
+      setEffectivePermissions([]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -101,8 +141,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           `/organizations/${organizationIdFinal}`,
         );
         setOrganization(org.data);
+        setPermissionsLoading(true);
+        try {
+          const pr = await api.get<{ keys: string[] }>(
+            '/org/rbac/me/effective-permissions',
+          );
+          setEffectivePermissions(pr.data.keys ?? []);
+        } catch {
+          setEffectivePermissions([]);
+        } finally {
+          setPermissionsLoading(false);
+        }
       } else {
         setOrganization(null);
+        setEffectivePermissions([]);
+        setPermissionsLoading(false);
       }
     } finally {
       setLoading(false);
@@ -116,7 +169,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setToken(null);
     setUserState(null);
     setOrganization(null);
+    setEffectivePermissions([]);
+    setPermissionsLoading(false);
   }
+
+  const hasPermission = useCallback(
+    (permissionKey: string) => effectivePermissions.includes(permissionKey),
+    [effectivePermissions],
+  );
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -124,13 +184,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user,
       organization,
       loading,
+      effectivePermissions,
+      permissionsLoading,
       login,
       logout,
       refreshProfile,
       hasRole: (role) => user?.role === role,
+      hasPermission,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [token, user, organization, loading],
+    [
+      token,
+      user,
+      organization,
+      loading,
+      effectivePermissions,
+      permissionsLoading,
+      hasPermission,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

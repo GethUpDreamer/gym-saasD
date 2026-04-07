@@ -31,4 +31,3 @@ export class PerformanceRecord extends BaseEntityWithOrg {
   @Column({ type: 'text', nullable: true })
   notes: string | null;
 }
-

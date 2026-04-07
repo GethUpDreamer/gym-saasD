@@ -109,7 +109,9 @@ export class NotificationService {
     startDate: string,
     endDate: string,
   ): string {
-    const name = this.escapeHtml(`${athlete.firstName} ${athlete.lastName}`.trim());
+    const name = this.escapeHtml(
+      `${athlete.firstName} ${athlete.lastName}`.trim(),
+    );
     const plan = this.escapeHtml(planName);
     return `
 <!DOCTYPE html>
@@ -124,7 +126,9 @@ export class NotificationService {
   }
 
   private subscriptionExpiringHtml(athlete: Athlete): string {
-    const name = this.escapeHtml(`${athlete.firstName} ${athlete.lastName}`.trim());
+    const name = this.escapeHtml(
+      `${athlete.firstName} ${athlete.lastName}`.trim(),
+    );
     return `
 <!DOCTYPE html>
 <html><body style="font-family:system-ui,sans-serif;line-height:1.5;color:#111">
@@ -136,7 +140,9 @@ export class NotificationService {
   }
 
   private paymentConfirmationHtml(athlete: Athlete, payment: Payment): string {
-    const name = this.escapeHtml(`${athlete.firstName} ${athlete.lastName}`.trim());
+    const name = this.escapeHtml(
+      `${athlete.firstName} ${athlete.lastName}`.trim(),
+    );
     const amount = this.formatMoney(payment.amountCents);
     const date = this.escapeHtml(payment.paymentDate);
     const method = this.escapeHtml(payment.method);

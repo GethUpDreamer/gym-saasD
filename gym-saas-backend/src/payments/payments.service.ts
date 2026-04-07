@@ -108,12 +108,8 @@ export class PaymentsService {
           `Subscription ${dto.subscriptionId} not found`,
         );
       }
-      const targetAthleteId =
-        dto.athleteId ?? payment.athlete?.id;
-      if (
-        targetAthleteId &&
-        subscription.athlete.id !== targetAthleteId
-      ) {
+      const targetAthleteId = dto.athleteId ?? payment.athlete?.id;
+      if (targetAthleteId && subscription.athlete.id !== targetAthleteId) {
         throw new BadRequestException(
           'athleteId does not match the subscription member',
         );

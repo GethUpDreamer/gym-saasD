@@ -54,10 +54,7 @@ export class AttendanceController {
 
   @Get(':id')
   @Roles(UserRole.ADMIN, UserRole.COACH, UserRole.STAFF)
-  findOne(
-    @CurrentUser() user: User,
-    @Param('id', ParseUUIDPipe) id: string,
-  ) {
+  findOne(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.attendanceService.findOne(user.organizationId, id);
   }
 

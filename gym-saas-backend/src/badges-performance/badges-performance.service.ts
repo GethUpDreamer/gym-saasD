@@ -154,10 +154,8 @@ export class BadgesPerformanceService {
       throw new BadRequestException('value is required');
     }
 
-    const valueNumber =
-      typeof dto.value === 'number' ? dto.value : null;
-    const valueText =
-      typeof dto.value === 'string' ? dto.value.trim() : null;
+    const valueNumber = typeof dto.value === 'number' ? dto.value : null;
+    const valueText = typeof dto.value === 'string' ? dto.value.trim() : null;
 
     if (valueNumber === null && valueText === null) {
       throw new BadRequestException('value must be a number or string');
@@ -215,11 +213,15 @@ export class BadgesPerformanceService {
   ) {
     await this.ensureAthleteInOrg(organizationId, athleteId);
 
-    const history = await this.getPerformanceHistory(organizationId, athleteId, {
-      metric: query.metric,
-      from: query.from,
-      to: query.to,
-    });
+    const history = await this.getPerformanceHistory(
+      organizationId,
+      athleteId,
+      {
+        metric: query.metric,
+        from: query.from,
+        to: query.to,
+      },
+    );
 
     // getPerformanceHistory returns DESC; reverse for progress chart (ASC).
     const points = history
@@ -243,7 +245,8 @@ export class BadgesPerformanceService {
             lastDate: last.date,
             firstValue: first.valueNumber,
             lastValue: last.valueNumber,
-            change: (last.valueNumber as number) - (first.valueNumber as number),
+            change:
+              (last.valueNumber as number) - (first.valueNumber as number),
           }
         : null;
 
@@ -279,4 +282,3 @@ export class BadgesPerformanceService {
     }
   }
 }
-

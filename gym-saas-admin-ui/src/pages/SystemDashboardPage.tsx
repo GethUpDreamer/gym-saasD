@@ -1,14 +1,18 @@
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { DashboardCharts } from '../components/DashboardCharts';
+import { OrganizationsToPay } from '../components/OrganizationsToPay';
+import { StatsCard } from '../components/StatsCard';
 import { getApiErrorMessage } from '../services/api';
 import { fetchSystemDashboard } from '../services/system.service';
 import type { SystemDashboard } from '../types/api';
-import { StatCard } from '../components/StatCard';
 
 function money(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
 }
 
 export default function SystemDashboardPage() {
+  const { t } = useTranslation();
   const [data, setData] = useState<SystemDashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -37,16 +41,27 @@ export default function SystemDashboardPage() {
 
   if (loading) {
     return (
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[1, 2, 3, 4].map((i) => (
-          <div
-            key={i}
-            className="h-28 animate-pulse rounded-xl border border-zinc-800 bg-zinc-900/40"
-          />
-        ))}
+      <div className="space-y-8">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <StatsCard key={i} label="-" loading />
+          ))}
+        </div>
+        <div className="h-48 animate-pulse rounded-xl border border-zinc-800 bg-zinc-900/40" />
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          {[1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className={`h-72 animate-pulse rounded-xl border border-zinc-800 bg-zinc-900/40 ${
+                i === 3 ? 'xl:col-span-2' : ''
+              }`}
+            />
+          ))}
+        </div>
       </div>
     );
   }
+
   if (error) {
     return (
       <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-4 text-red-200">
@@ -54,24 +69,51 @@ export default function SystemDashboardPage() {
       </div>
     );
   }
+
   if (!data) return null;
 
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Organizations" value={String(data.totalOrganizations)} />
-        <StatCard label="Users" value={String(data.totalUsers)} />
-        <StatCard label="Athletes (all orgs)" value={String(data.totalAthletes)} />
-        <StatCard label="Global revenue" value={money(data.totalRevenueCents)} />
+    <div className="space-y-8">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+        <StatsCard
+          label={t('systemDashboard.statTotalOrgs')}
+          value={String(data.totalOrganizations)}
+        />
+        <StatsCard
+          label={t('systemDashboard.statActiveOrgs')}
+          value={String(data.activeOrganizations)}
+        />
+        <StatsCard
+          label={t('systemDashboard.statTotalRevenue')}
+          value={money(data.totalRevenueCents)}
+        />
+        <StatsCard
+          label={t('systemDashboard.statExpiredBilling')}
+          value={String(data.expiredBillingOrganizations)}
+        />
+        <StatsCard
+          label={t('systemDashboard.statUsers')}
+          value={String(data.totalUsers)}
+        />
+        <StatsCard
+          label={t('systemDashboard.statAthletes')}
+          value={String(data.totalAthletes)}
+        />
       </div>
 
-      <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-5">
-        <h3 className="text-sm font-semibold text-zinc-100">Recent Organizations</h3>
+      <OrganizationsToPay />
+
+      <DashboardCharts />
+
+      <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-5 shadow-sm">
+        <h3 className="text-sm font-semibold text-zinc-100">
+          {t('systemDashboard.recentOrgs')}
+        </h3>
         <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {data.recentOrganizations.map((org) => (
             <div
               key={org.id}
-              className="rounded-lg border border-zinc-800 bg-zinc-950 p-4"
+              className="rounded-lg border border-zinc-800 bg-zinc-950 p-4 shadow-sm transition-all duration-200 hover:border-zinc-700 hover:shadow-md"
             >
               <div className="text-sm font-semibold text-zinc-100">{org.name}</div>
               <div className="mt-1 text-xs text-zinc-400">{org.slug}</div>
@@ -82,7 +124,7 @@ export default function SystemDashboardPage() {
           ))}
           {data.recentOrganizations.length === 0 ? (
             <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-4 text-sm text-zinc-500">
-              No organizations yet.
+              {t('systemDashboard.recentEmpty')}
             </div>
           ) : null}
         </div>
@@ -90,4 +132,3 @@ export default function SystemDashboardPage() {
     </div>
   );
 }
-

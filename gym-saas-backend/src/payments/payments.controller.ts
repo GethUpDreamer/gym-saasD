@@ -36,10 +36,7 @@ export class PaymentsController {
 
   @Get()
   @Roles(UserRole.ADMIN, UserRole.COACH, UserRole.STAFF)
-  findAll(
-    @CurrentUser() user: User,
-    @Query() query: ListPaymentsQueryDto,
-  ) {
+  findAll(@CurrentUser() user: User, @Query() query: ListPaymentsQueryDto) {
     return this.paymentsService.findAll(
       user.organizationId,
       query.subscriptionId,
@@ -48,10 +45,7 @@ export class PaymentsController {
 
   @Get(':id')
   @Roles(UserRole.ADMIN, UserRole.COACH, UserRole.STAFF)
-  findOne(
-    @CurrentUser() user: User,
-    @Param('id', ParseUUIDPipe) id: string,
-  ) {
+  findOne(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.paymentsService.findOne(user.organizationId, id);
   }
 

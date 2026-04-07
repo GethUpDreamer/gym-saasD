@@ -13,4 +13,3 @@ export class PerformanceProgressQueryDto {
   @IsDateString()
   to?: string;
 }
-

@@ -30,7 +30,10 @@ export class AthleteController {
 
   @Get('subscriptions')
   getOwnSubscriptions(@CurrentUser() user: User) {
-    return this.subscriptionsService.findAll(user.organizationId, user.athleteId!);
+    return this.subscriptionsService.findAll(
+      user.organizationId,
+      user.athleteId!,
+    );
   }
 
   @Get('attendance')
@@ -79,4 +82,3 @@ export class AthleteController {
     );
   }
 }
-

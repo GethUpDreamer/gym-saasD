@@ -11,4 +11,3 @@ export class AssignBadgeDto {
   @IsDateString()
   assignedAt?: string;
 }
-

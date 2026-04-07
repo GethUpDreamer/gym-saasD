@@ -14,6 +14,11 @@ export interface Organization {
   phone?: string | null;
   categoryId?: string | null;
   category?: Category | null;
+  /** SaaS billing tier label (system-managed). */
+  subscriptionPlan?: string;
+  isActive?: boolean;
+  /** Platform billing period end (UTC date). */
+  subscriptionEndDate?: string | null;
 }
 
 export interface Category {
@@ -40,12 +45,24 @@ export interface SystemDashboard {
   totalAthletes: number;
   totalRevenueCents: number;
   generatedAt: string;
+  activeOrganizations: number;
+  inactiveOrganizations: number;
+  expiredBillingOrganizations: number;
   recentOrganizations: Array<{
     id: string;
     name: string;
     slug: string;
     createdAt: string;
   }>;
+}
+
+export type SystemChartRange = '7d' | '30d' | '12m';
+
+export interface SystemCharts {
+  range: SystemChartRange;
+  revenueSeries: { label: string; revenueCents: number }[];
+  organizationsGrowthSeries: { label: string; count: number }[];
+  activeVsInactive: { active: number; inactive: number };
 }
 
 export interface DashboardOverview {
@@ -91,6 +108,19 @@ export interface DashboardAttendance {
   };
 }
 
+export interface CalendarEvent {
+  id: string;
+  organizationId: string;
+  title: string;
+  description: string | null;
+  startsAt: string;
+  endsAt: string;
+  createdByUserId: string | null;
+  creatorEmail?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export type Gender = 'MALE' | 'FEMALE' | 'OTHER' | 'PREFER_NOT_TO_SAY';
 export type AthleteLevel = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED';
 export type AthleteStatus = 'ACTIVE' | 'INACTIVE';
@@ -111,6 +141,16 @@ export interface Athlete {
   medicalNotes: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export type AthleteDuePaymentStatus = 'EXPIRED' | 'EXPIRING_SOON';
+
+export interface AthleteDuePayment {
+  athleteId: string;
+  name: string;
+  phone: string;
+  subscriptionEndDate: string;
+  status: AthleteDuePaymentStatus;
 }
 
 /** Body for POST /athletes (matches Nest CreateAthleteDto). */

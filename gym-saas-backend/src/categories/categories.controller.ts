@@ -62,4 +62,3 @@ export class CategoriesController {
     await this.categoriesService.deactivate(id);
   }
 }
-

@@ -6,11 +6,7 @@ import { Athlete } from '../../athletes/entities/athlete.entity';
  * Daily check-in record. Future: QR token verification, biometric device ids, kiosk sources.
  */
 @Entity('attendances')
-@Unique('UQ_attendance_org_athlete_date', [
-  'organizationId',
-  'athlete',
-  'date',
-])
+@Unique('UQ_attendance_org_athlete_date', ['organizationId', 'athlete', 'date'])
 export class Attendance extends BaseEntityWithOrg {
   @ManyToOne(() => Athlete, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'athleteId' })

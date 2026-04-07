@@ -6,4 +6,3 @@ import { CreateAthleteDto } from './create-athlete.dto';
  * Designed for the profile screen (PUT /athletes/:id).
  */
 export class UpdateAthleteProfileDto extends PartialType(CreateAthleteDto) {}
-

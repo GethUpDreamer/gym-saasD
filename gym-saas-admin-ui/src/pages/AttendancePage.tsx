@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { fetchAthletes } from '../services/athletes.service';
 import { api } from '../services/api';
 import type { Attendance, Athlete } from '../types/api';
 
@@ -14,13 +15,13 @@ export default function AttendancePage() {
       setLoading(true);
       setActionError(null);
       try {
-        const [aRes, tRes] = await Promise.all([
-          api.get<Athlete[]>('/athletes'),
+        const [athleteList, tRes] = await Promise.all([
+          fetchAthletes(),
           api.get<Attendance[]>('/attendance/today'),
         ]);
-        setAthletes(aRes.data);
+        setAthletes(athleteList);
         setToday(tRes.data);
-        if (!athleteId && aRes.data[0]) setAthleteId(aRes.data[0].id);
+        if (!athleteId && athleteList[0]) setAthleteId(athleteList[0].id);
       } finally {
         setLoading(false);
       }

@@ -46,10 +46,7 @@ export class BadgesPerformanceController {
 
   @Get('badges/:id')
   @Roles(UserRole.ADMIN, UserRole.COACH, UserRole.STAFF)
-  getBadge(
-    @CurrentUser() user: User,
-    @Param('id', ParseUUIDPipe) id: string,
-  ) {
+  getBadge(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.service.getBadge(user.organizationId, id);
   }
 
@@ -76,10 +73,7 @@ export class BadgesPerformanceController {
   // Assign badge
   @Post('badges/assign')
   @Roles(UserRole.ADMIN, UserRole.COACH)
-  assignBadge(
-    @CurrentUser() user: User,
-    @Body() dto: AssignBadgeDto,
-  ) {
+  assignBadge(@CurrentUser() user: User, @Body() dto: AssignBadgeDto) {
     return this.service.assignBadge(user.organizationId, dto);
   }
 
@@ -130,4 +124,3 @@ export class BadgesPerformanceController {
     );
   }
 }
-

@@ -32,6 +32,17 @@ export class Organization {
   @JoinColumn({ name: 'categoryId' })
   category?: Category | null;
 
+  /** SaaS billing tier label for this gym (system-managed). */
+  @Column({ type: 'varchar', length: 64, default: 'Free' })
+  subscriptionPlan: string;
+
+  @Column({ type: 'boolean', default: true })
+  isActive: boolean;
+
+  /** SaaS billing period end (UTC date). Null = no platform billing deadline tracked. */
+  @Column({ type: 'date', nullable: true })
+  subscriptionEndDate?: string | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 }

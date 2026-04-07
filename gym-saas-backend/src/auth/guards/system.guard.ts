@@ -10,7 +10,9 @@ import { UserRole } from '../../users/enums/user-role.enum';
 @Injectable()
 export class SystemGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
-    const req = context.switchToHttp().getRequest<{ user?: User; url?: string }>();
+    const req = context
+      .switchToHttp()
+      .getRequest<{ user?: User; url?: string }>();
     const user = req.user;
     if (!user) {
       throw new ForbiddenException('User not authenticated');
@@ -21,4 +23,3 @@ export class SystemGuard implements CanActivate {
     return true;
   }
 }
-

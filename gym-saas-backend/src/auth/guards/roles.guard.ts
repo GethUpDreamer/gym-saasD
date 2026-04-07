@@ -58,10 +58,7 @@ export class RolesGuard implements CanActivate {
     return true;
   }
 
-  private hasRequiredRole(
-    current: UserRole,
-    required: UserRole[],
-  ): boolean {
+  private hasRequiredRole(current: UserRole, required: UserRole[]): boolean {
     if (required.includes(current)) return true;
 
     // Role hierarchy for multi-portal SaaS:

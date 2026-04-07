@@ -1,13 +1,10 @@
 import { api } from './api';
-import type { Category, Organization, SystemDashboard } from '../types/api';
-
-type CreateOrganizationPayload = {
-  name: string;
-  slug?: string;
-  email?: string;
-  phone?: string;
-  categoryId?: string;
-};
+import type {
+  Category,
+  SystemChartRange,
+  SystemCharts,
+  SystemDashboard,
+} from '../types/api';
 
 type CreateCategoryPayload = {
   name: string;
@@ -20,32 +17,12 @@ export async function fetchSystemDashboard(): Promise<SystemDashboard> {
   return res.data;
 }
 
-export async function fetchSystemOrganizations(): Promise<Organization[]> {
-  const res = await api.get<Organization[]>('/system/organizations');
-  return res.data;
-}
-
-export async function createSystemOrganization(
-  payload: CreateOrganizationPayload,
-): Promise<Organization> {
-  const res = await api.post<Organization>('/system/organizations', payload);
-  return res.data;
-}
-
-export async function deleteSystemOrganization(id: string): Promise<void> {
-  await api.delete(`/system/organizations/${id}`);
-}
-
-export async function checkSystemSlug(slug: string): Promise<{
-  slug: string;
-  available: boolean;
-  suggestedSlug: string;
-}> {
-  const res = await api.get<{
-    slug: string;
-    available: boolean;
-    suggestedSlug: string;
-  }>('/system/organizations/check-slug', { params: { slug } });
+export async function fetchSystemCharts(
+  range: SystemChartRange = '30d',
+): Promise<SystemCharts> {
+  const res = await api.get<SystemCharts>('/system/dashboard/charts', {
+    params: { range },
+  });
   return res.data;
 }
 

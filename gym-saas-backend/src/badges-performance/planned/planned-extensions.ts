@@ -13,4 +13,3 @@ export const BADGES_PERFORMANCE_FUTURE = {
   rankingSystem: true,
   leaderboards: true,
 } as const;
-

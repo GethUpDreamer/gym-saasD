@@ -41,4 +41,3 @@ export class CreatePerformanceRecordDto {
   @MaxLength(8000)
   notes?: string;
 }
-

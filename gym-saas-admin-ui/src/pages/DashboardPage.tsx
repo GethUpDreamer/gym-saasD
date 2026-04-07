@@ -10,6 +10,7 @@ import type {
   DashboardOverview,
   DashboardRevenue,
 } from '../types/api';
+import { AthletesToPayCard } from '../components/AthletesToPayCard';
 import { StatCard } from '../components/StatCard';
 import { useTranslation } from 'react-i18next';
 import {
@@ -136,6 +137,8 @@ export default function DashboardPage() {
           value={String(attendance.todaysAttendanceCount)}
         />
       </div>
+
+      <AthletesToPayCard />
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4 sm:p-5">

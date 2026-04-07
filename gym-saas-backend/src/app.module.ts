@@ -16,6 +16,8 @@ import { DashboardModule } from './dashboard/dashboard.module';
 import { BadgesPerformanceModule } from './badges-performance/badges-performance.module';
 import { PortalsModule } from './portals/portals.module';
 import { CategoriesModule } from './categories/categories.module';
+import { CalendarModule } from './calendar/calendar.module';
+import { RbacModule } from './rbac/rbac.module';
 
 @Module({
   imports: [
@@ -34,6 +36,8 @@ import { CategoriesModule } from './categories/categories.module';
     BadgesPerformanceModule,
     PortalsModule,
     CategoriesModule,
+    RbacModule,
+    CalendarModule,
   ],
   controllers: [AppController],
   providers: [AppService],

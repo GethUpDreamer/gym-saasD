@@ -24,4 +24,3 @@ export class Category {
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 }
-

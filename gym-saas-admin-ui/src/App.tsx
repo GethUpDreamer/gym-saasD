@@ -15,6 +15,8 @@ import AttendancePage from './pages/AttendancePage';
 import PaymentsPage from './pages/PaymentsPage';
 import BadgesPage from './pages/BadgesPage';
 import SettingsPage from './pages/SettingsPage';
+import ProfilePage from './pages/ProfilePage';
+import CalendarPage from './pages/CalendarPage';
 
 export default function App() {
   const { user } = useAuth();
@@ -65,6 +67,22 @@ export default function App() {
           <Route
             path="athletes"
             element={
+              isSuperAdmin ? (
+                <Navigate to="/system/dashboard" replace />
+              ) : (
+                <Navigate to="/org/athletes" replace />
+              )
+            }
+          />
+          <Route
+            path="org/calendar"
+            element={
+              isSuperAdmin ? <Navigate to="/system/dashboard" replace /> : <CalendarPage />
+            }
+          />
+          <Route
+            path="org/athletes"
+            element={
               isSuperAdmin ? <Navigate to="/system/dashboard" replace /> : <AthletesPage />
             }
           />
@@ -110,6 +128,7 @@ export default function App() {
               isSuperAdmin ? <Navigate to="/system/dashboard" replace /> : <BadgesPage />
             }
           />
+          <Route path="profile" element={<ProfilePage />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>
       </Route>

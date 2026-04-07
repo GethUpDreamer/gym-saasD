@@ -55,10 +55,23 @@ export interface GlobalSystemOverviewDto {
 }
 
 export interface SystemDashboardDto extends GlobalSystemOverviewDto {
+  activeOrganizations: number;
+  inactiveOrganizations: number;
+  /** Organizations with platform billing end date strictly before today (UTC). */
+  expiredBillingOrganizations: number;
   recentOrganizations: {
     id: string;
     name: string;
     slug: string;
     createdAt: string;
   }[];
+}
+
+export type SystemChartRange = '7d' | '30d' | '12m';
+
+export interface SystemChartsDto {
+  range: SystemChartRange;
+  revenueSeries: { label: string; revenueCents: number }[];
+  organizationsGrowthSeries: { label: string; count: number }[];
+  activeVsInactive: { active: number; inactive: number };
 }

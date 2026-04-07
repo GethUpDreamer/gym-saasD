@@ -1,0 +1,59 @@
+/* FullCalendar v6 — dark theme to match admin shell (zinc + amber accent) */
+.fc-theme-zinc {
+  --fc-border-color: rgb(39 39 42);
+  --fc-page-bg-color: rgb(9 9 11);
+  --fc-neutral-bg-color: rgb(24 24 27);
+  --fc-neutral-text-color: rgb(161 161 170);
+  --fc-button-text-color: rgb(228 228 231);
+  --fc-button-bg-color: rgb(24 24 27);
+  --fc-button-border-color: rgb(63 63 70);
+  --fc-button-hover-bg-color: rgb(39 39 42);
+  --fc-button-hover-border-color: rgb(82 82 91);
+  --fc-button-active-bg-color: rgb(39 39 42);
+  --fc-today-bg-color: rgba(245 158 11 / 0.08);
+  --fc-highlight-color: rgba(245 158 11 / 0.18);
+  --fc-now-indicator-color: rgb(245 158 11);
+  --fc-list-event-hover-bg-color: rgb(39 39 42);
+  --fc-event-bg-color: rgb(180 83 9);
+  --fc-event-border-color: rgb(245 158 11);
+  --fc-event-text-color: rgb(9 9 11);
+  --fc-non-business-color: rgba(24 24 27 / 0.35);
+}
+
+.fc-theme-zinc .fc-col-header-cell,
+.fc-theme-zinc .fc-daygrid-day-frame,
+.fc-theme-zinc .fc-timegrid-slot,
+.fc-theme-zinc .fc-scrollgrid {
+  background: transparent;
+}
+
+.fc-theme-zinc .fc-scrollgrid {
+  border-color: var(--fc-border-color);
+}
+
+.fc-theme-zinc .fc-daygrid-day-number,
+.fc-theme-zinc .fc-col-header-cell-cushion {
+  color: rgb(212 212 216);
+}
+
+.fc-theme-zinc .fc-event {
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.fc-theme-zinc .fc-event.fc-readonly-event {
+  opacity: 0.85;
+  filter: saturate(0.85);
+}
+
+.fc-theme-zinc .fc-toolbar-title {
+  color: rgb(244 244 245);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.fc-theme-zinc .fc-timegrid-axis-cushion,
+.fc-theme-zinc .fc-timegrid-slot-label {
+  color: rgb(161 161 170);
+  font-size: 0.7rem;
+}

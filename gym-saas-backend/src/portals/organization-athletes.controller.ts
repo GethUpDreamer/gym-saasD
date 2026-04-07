@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -33,15 +34,18 @@ export class OrganizationAthletesController {
   }
 
   @Get()
-  findAll(@CurrentUser() user: User) {
-    return this.athletesService.findAll(user.organizationId);
+  findAll(@CurrentUser() user: User, @Query('filter') filter?: string) {
+    const f = filter === 'active' ? 'active' : 'all';
+    return this.athletesService.findAll(user.organizationId, { filter: f });
+  }
+
+  @Get('due-payments')
+  findDuePayments(@CurrentUser() user: User) {
+    return this.athletesService.findDuePayments(user.organizationId);
   }
 
   @Get(':id')
-  findOne(
-    @CurrentUser() user: User,
-    @Param('id', ParseUUIDPipe) id: string,
-  ) {
+  findOne(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.athletesService.findOne(user.organizationId, id);
   }
 
@@ -63,4 +67,3 @@ export class OrganizationAthletesController {
     await this.athletesService.remove(user.organizationId, id);
   }
 }
-

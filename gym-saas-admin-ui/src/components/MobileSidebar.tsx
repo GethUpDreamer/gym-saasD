@@ -1,17 +1,8 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/auth-context';
-
-const orgItems: { to: string; labelKey: string }[] = [
-  { to: '/dashboard', labelKey: 'sidebar.dashboard' },
-  { to: '/athletes', labelKey: 'sidebar.athletes' },
-  { to: '/subscriptions', labelKey: 'sidebar.subscriptions' },
-  { to: '/attendance', labelKey: 'sidebar.attendance' },
-  { to: '/payments', labelKey: 'sidebar.payments' },
-  { to: '/badges', labelKey: 'sidebar.badges' },
-  { to: '/settings', labelKey: 'sidebar.settings' },
-];
+import { ORG_NAV_ITEMS } from '../config/org-nav';
 
 const systemItems: { to: string; labelKey: string }[] = [
   { to: '/system/dashboard', labelKey: 'sidebar.dashboard' },
@@ -22,7 +13,16 @@ const systemItems: { to: string; labelKey: string }[] = [
 
 export function MobileSidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation();
-  const { user } = useAuth();
+  const { user, hasPermission, permissionsLoading } = useAuth();
+  const orgItems = useMemo(
+    () =>
+      ORG_NAV_ITEMS.filter((it) => {
+        if (!it.permission) return true;
+        if (permissionsLoading) return false;
+        return hasPermission(it.permission);
+      }),
+    [hasPermission, permissionsLoading],
+  );
   const items = user?.role === 'SUPER_ADMIN' ? systemItems : orgItems;
   return (
     <div className={`${open ? 'block' : 'hidden'} md:hidden`}>

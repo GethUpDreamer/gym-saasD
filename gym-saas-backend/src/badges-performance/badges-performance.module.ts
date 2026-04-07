@@ -10,12 +10,7 @@ import { BadgesPerformanceService } from './badges-performance.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
-      Badge,
-      AthleteBadge,
-      PerformanceRecord,
-      Athlete,
-    ]),
+    TypeOrmModule.forFeature([Badge, AthleteBadge, PerformanceRecord, Athlete]),
     AuthModule,
   ],
   controllers: [BadgesPerformanceController],
@@ -23,4 +18,3 @@ import { BadgesPerformanceService } from './badges-performance.service';
   exports: [BadgesPerformanceService],
 })
 export class BadgesPerformanceModule {}
-

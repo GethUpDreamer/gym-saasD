@@ -14,4 +14,3 @@ export class PerformanceHistoryQueryDto {
   @IsDateString()
   to?: string;
 }
-

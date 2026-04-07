@@ -27,6 +27,12 @@ export function AdminLayout() {
     if (location.pathname === '/system/categories') {
       return t('sidebar.categories');
     }
+    if (location.pathname === '/profile') {
+      return t('topbar.profile');
+    }
+    if (location.pathname === '/settings') {
+      return t('sidebar.settings');
+    }
     const cleaned = location.pathname
       .split('/')
       .filter(Boolean)
@@ -54,9 +60,6 @@ export function AdminLayout() {
                 <h1 className="text-2xl font-semibold text-zinc-100">
                   {title}
                 </h1>
-                <p className="mt-1 text-sm text-zinc-400">
-                  {t('dashboard.adminOverview')}
-                </p>
               </div>
               <div className="hidden md:block">
                 <div className="text-xs text-zinc-500">v0.1</div>
