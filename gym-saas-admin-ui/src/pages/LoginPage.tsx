@@ -1,7 +1,17 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/auth-context';
 import { getOrganizationId } from '../auth/auth-storage';
+import { api } from '../services/api';
+
+const DEV_PASSWORD = 'Dev1234!';
+
+type DevCredential = {
+  organizationId: string;
+  organizationName: string;
+  email: string;
+  role: string;
+};
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -13,6 +23,21 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [showDev, setShowDev] = useState(false);
+  const [devCredentials, setDevCredentials] = useState<DevCredential[]>([]);
+
+  useEffect(() => {
+    api.get<DevCredential[]>('/auth/dev-credentials')
+      .then(res => setDevCredentials(res.data))
+      .catch(() => {});
+  }, []);
+
+  function fillDevCreds(cred: DevCredential) {
+    setOrganizationId(cred.organizationId);
+    setEmail(cred.email);
+    setPassword(DEV_PASSWORD);
+    setUseStoredOrg(false);
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -107,6 +132,39 @@ export default function LoginPage() {
             {loading ? 'Signing in...' : 'Sign in'}
           </button>
         </form>
+
+          {devCredentials.length > 0 ? (
+            <div className="mt-4">
+              <button
+                type="button"
+                onClick={() => setShowDev(!showDev)}
+                className="flex w-full items-center justify-between rounded-lg border border-zinc-800 px-3 py-2 text-xs text-zinc-500 hover:text-zinc-300"
+              >
+                Dev Credentials ({devCredentials.length})
+                <span className={`transition-transform ${showDev ? 'rotate-180' : ''}`}>▾</span>
+              </button>
+              {showDev ? (
+                <div className="mt-2 space-y-1 rounded-lg border border-zinc-800 bg-zinc-950/40 p-2 text-xs">
+                  {devCredentials.map((cred) => (
+                    <button
+                      key={`${cred.organizationId}-${cred.email}`}
+                      type="button"
+                      onClick={() => fillDevCreds(cred)}
+                      className="w-full rounded px-2 py-2 text-left hover:bg-zinc-800"
+                    >
+                      <div className="font-semibold text-zinc-200">{cred.organizationName}</div>
+                      <div className="text-zinc-500">{cred.email}</div>
+                      <div className="mt-0.5 text-zinc-600">
+                        <span className="text-accent">{cred.role}</span>
+                        {' '}&middot;{' '}
+                        <span className="font-mono">{DEV_PASSWORD}</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
       </div>
     </div>
   );
