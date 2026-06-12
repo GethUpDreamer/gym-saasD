@@ -59,12 +59,7 @@ export default function AttendancePage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h2 className="text-lg font-semibold text-zinc-100">Attendance</h2>
-          <p className="mt-1 text-sm text-zinc-400">Check-in members (requires active subscription).</p>
-        </div>
-
+      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-end">
         <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center md:w-auto">
           <select
             value={athleteId}

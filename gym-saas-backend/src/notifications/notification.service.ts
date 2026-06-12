@@ -35,7 +35,7 @@ export class NotificationService {
     if (!this.isEnabled() || !athlete.email) {
       return;
     }
-    const planName = subscription.plan?.name ?? 'your plan';
+    const planName = 'your selected services';
     const subject = 'Your membership subscription is active';
     const html = this.subscriptionCreatedHtml(
       athlete,

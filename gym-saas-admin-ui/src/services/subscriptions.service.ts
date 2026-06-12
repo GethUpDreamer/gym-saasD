@@ -4,9 +4,11 @@ import type { CreateSubscriptionPayload, Subscription } from '../types/api';
 export async function fetchSubscriptions(params?: {
   athleteId?: string;
 }): Promise<Subscription[]> {
-  const res = await api.get<Subscription[]>('/subscriptions', {
-    params: params?.athleteId ? { athleteId: params.athleteId } : undefined,
-  });
+  if (params?.athleteId) {
+    const res = await api.get<Subscription>(`/subscriptions/${params.athleteId}`);
+    return [res.data];
+  }
+  const res = await api.get<Subscription[]>('/subscriptions');
   return res.data;
 }
 

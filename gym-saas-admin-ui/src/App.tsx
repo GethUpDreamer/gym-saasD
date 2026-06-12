@@ -17,6 +17,7 @@ import BadgesPage from './pages/BadgesPage';
 import SettingsPage from './pages/SettingsPage';
 import ProfilePage from './pages/ProfilePage';
 import CalendarPage from './pages/CalendarPage';
+import UsersPage from './pages/UsersPage';
 
 export default function App() {
   const { user } = useAuth();
@@ -72,6 +73,12 @@ export default function App() {
               ) : (
                 <Navigate to="/org/athletes" replace />
               )
+            }
+          />
+          <Route
+            path="org/users"
+            element={
+              isSuperAdmin ? <Navigate to="/system/dashboard" replace /> : <UsersPage />
             }
           />
           <Route

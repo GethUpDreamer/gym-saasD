@@ -121,6 +121,16 @@ export interface CalendarEvent {
   updatedAt: string;
 }
 
+/** Org catalog for athlete program labels (Settings → athlete categories). */
+export interface OrgAthleteCategory {
+  id: string;
+  organizationId: string;
+  name: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export type Gender = 'MALE' | 'FEMALE' | 'OTHER' | 'PREFER_NOT_TO_SAY';
 export type AthleteLevel = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED';
 export type AthleteStatus = 'ACTIVE' | 'INACTIVE';
@@ -145,6 +155,7 @@ export interface Athlete {
 
 export type AthleteDuePaymentStatus = 'EXPIRED' | 'EXPIRING_SOON';
 
+/** Due list row: `subscriptionEndDate` is next period end / next payment date (UTC YYYY-MM-DD). */
 export interface AthleteDuePayment {
   athleteId: string;
   name: string;
@@ -171,11 +182,14 @@ export interface CreateAthletePayload {
 export interface Subscription {
   id: string;
   organizationId: string;
-  startDate: string;
-  endDate: string;
+  startDate: string | null;
+  endDate: string | null;
   status: string;
   athlete: { id: string; firstName: string; lastName: string };
-  plan: { id: string; name: string; durationInDays: number };
+  subscriptionServices?: Array<{
+    id: string;
+    service: { id: string; name: string; price: string; isActive: boolean };
+  }>;
 }
 
 export type SubscriptionStatus = 'ACTIVE' | 'EXPIRED' | 'CANCELLED';
@@ -194,9 +208,7 @@ export interface SubscriptionPlan {
 /** Body for POST /subscriptions (matches Nest CreateSubscriptionDto). */
 export interface CreateSubscriptionPayload {
   athleteId: string;
-  planId: string;
-  startDate?: string;
-  status?: SubscriptionStatus;
+  serviceIds: string[];
 }
 
 export interface Attendance {
@@ -213,12 +225,18 @@ export interface Attendance {
 export interface Payment {
   id: string;
   organizationId: string;
+  totalAmount: string;
+  paidAmount: string;
+  remainingAmount: string;
+  months: number;
   amountCents: number;
   paymentDate: string;
+  startDate: string;
+  endDate: string;
   method: string;
   status: string;
   athlete: { id: string; firstName: string; lastName: string };
-  subscription: { id: string };
+  subscription: { id: string } | null;
   createdAt: string;
 }
 
@@ -228,10 +246,13 @@ export type PaymentStatus = 'PAID' | 'PENDING';
 /** Body for POST /payments (matches Nest CreatePaymentDto). */
 export interface CreatePaymentPayload {
   athleteId: string;
-  subscriptionId: string;
-  amountCents: number;
-  paymentDate: string;
-  method: Exclude<PaymentMethod, 'ONLINE'>;
-  status?: PaymentStatus;
+  months: number;
+  paidAmount: number;
+  paymentDate?: string;
+  startDate?: string;
+  /** Overrides computed period end (next payment / coverage end). */
+  endDate?: string;
+  note?: string;
+  overridePrices?: Record<string, number>;
 }
 

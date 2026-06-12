@@ -3,8 +3,9 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
 import { Athlete } from '../athletes/entities/athlete.entity';
 import { Payment } from '../payments/entities/payment.entity';
-import { SubscriptionPlan } from '../subscription-plans/entities/subscription-plan.entity';
+import { ServiceEntity } from '../services/entities/service.entity';
 import { Subscription } from './entities/subscription.entity';
+import { SubscriptionServiceEntity } from './entities/subscription-service.entity';
 import { SubscriptionsController } from './subscriptions.controller';
 import { SubscriptionsService } from './subscriptions.service';
 
@@ -12,7 +13,8 @@ import { SubscriptionsService } from './subscriptions.service';
   imports: [
     TypeOrmModule.forFeature([
       Subscription,
-      SubscriptionPlan,
+      SubscriptionServiceEntity,
+      ServiceEntity,
       Athlete,
       Payment,
     ]),

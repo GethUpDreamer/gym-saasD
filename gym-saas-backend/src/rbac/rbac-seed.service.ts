@@ -12,6 +12,8 @@ import { RolePermission } from './entities/role-permission.entity';
 
 const PERMISSION_META: Record<string, string> = {
   [PermissionKeys.RBAC_READ]: 'View roles, permissions, and effective access',
+  [PermissionKeys.SETTINGS_MANAGE]: 'Manage tenant settings and service catalog',
+  [PermissionKeys.USER_MANAGE]: 'Manage organization users and role assignment',
   [PermissionKeys.CALENDAR_VIEW]: 'View calendar and events',
   [PermissionKeys.CALENDAR_VIEW_ALL]:
     'View all users’ calendar events in the organization',
@@ -21,6 +23,8 @@ const PERMISSION_META: Record<string, string> = {
   [PermissionKeys.ATHLETE_EDIT]: 'Create and update athletes',
   [PermissionKeys.ATTENDANCE_CHECKIN]: 'Record attendance / check-in',
   [PermissionKeys.PAYMENT_MANAGE]: 'Manage payments',
+  [PermissionKeys.PAYMENT_VIEW_SCHEDULE]: 'View payment schedule and next payment dates',
+  [PermissionKeys.PAYMENT_EDIT_NEXT_PAYMENT]: 'Edit next payment date on a payment',
   [PermissionKeys.USERS_ASSIGN_ROLES]: 'Assign RBAC roles to users',
 };
 
@@ -33,12 +37,16 @@ const ROLE_DEFAULTS: Record<string, string[]> = {
     PermissionKeys.ATHLETE_VIEW,
     PermissionKeys.ATHLETE_EDIT,
     PermissionKeys.ATTENDANCE_CHECKIN,
+    PermissionKeys.PAYMENT_MANAGE,
+    PermissionKeys.PAYMENT_VIEW_SCHEDULE,
+    PermissionKeys.PAYMENT_EDIT_NEXT_PAYMENT,
   ],
   STAFF: [
     PermissionKeys.RBAC_READ,
     PermissionKeys.CALENDAR_VIEW,
     PermissionKeys.ATHLETE_VIEW,
     PermissionKeys.ATTENDANCE_CHECKIN,
+    PermissionKeys.PAYMENT_VIEW_SCHEDULE,
   ],
 };
 

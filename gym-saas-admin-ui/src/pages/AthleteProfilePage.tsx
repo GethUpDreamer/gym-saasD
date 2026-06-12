@@ -1,11 +1,26 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import type { Athlete } from '../types/api';
+import type { Athlete, OrgAthleteCategory, Payment, Subscription } from '../types/api';
 import { fetchAthleteById } from '../services/athletes.service';
+import { fetchAthleteCategories } from '../services/athlete-categories-catalog.service';
+import {
+  createPayment,
+  fetchPayments,
+  updatePaymentNextDate,
+} from '../services/payments.service';
+import { fetchSubscriptions } from '../services/subscriptions.service';
 import { api, getApiErrorMessage } from '../services/api';
+import { OrgPermission } from '../auth/permissions';
 import { useAuth } from '../auth/auth-context';
+import { notifyError, notifySuccess } from '../services/notification.service';
 
-type TabKey = 'personal' | 'fitness' | 'medical' | 'performance' | 'badges';
+type TabKey =
+  | 'personal'
+  | 'subscription'
+  | 'fitness'
+  | 'medical'
+  | 'performance'
+  | 'badges';
 
 interface EditFormState {
   firstName: string;
@@ -37,10 +52,35 @@ function buildEditPayload(form: EditFormState) {
 export default function AthleteProfilePage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { hasRole } = useAuth();
+  const { hasRole, hasPermission, permissionsLoading } = useAuth();
   const canEdit = hasRole('ADMIN') || hasRole('COACH');
 
+  const canViewPaymentSchedule = useMemo(() => {
+    if (permissionsLoading) return false;
+    return (
+      hasPermission(OrgPermission.PAYMENT_VIEW_SCHEDULE) ||
+      hasPermission(OrgPermission.PAYMENT_MANAGE)
+    );
+  }, [permissionsLoading, hasPermission]);
+
+  const canEditNextPaymentDate = useMemo(
+    () =>
+      hasPermission(OrgPermission.PAYMENT_EDIT_NEXT_PAYMENT) ||
+      hasPermission(OrgPermission.PAYMENT_MANAGE),
+    [hasPermission],
+  );
+
+  const canManagePayments = useMemo(() => {
+    if (permissionsLoading) return false;
+    return hasPermission(OrgPermission.PAYMENT_MANAGE);
+  }, [permissionsLoading, hasPermission]);
+
   const [athlete, setAthlete] = useState<Athlete | null>(null);
+  const [subscription, setSubscription] = useState<Subscription | null>(null);
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [categoryCatalog, setCategoryCatalog] = useState<OrgAthleteCategory[]>(
+    [],
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,6 +88,57 @@ export default function AthleteProfilePage() {
   const [editOpen, setEditOpen] = useState(false);
   const [editForm, setEditForm] = useState<EditFormState | null>(null);
   const [saving, setSaving] = useState(false);
+  const [nextPaymentDraft, setNextPaymentDraft] = useState('');
+  const [savingNextPayment, setSavingNextPayment] = useState(false);
+
+  const [addPayMonths, setAddPayMonths] = useState(1);
+  const [addPayPaid, setAddPayPaid] = useState('');
+  const [addPayStart, setAddPayStart] = useState('');
+  const [addPayEnd, setAddPayEnd] = useState('');
+  const [addPayPaymentDate, setAddPayPaymentDate] = useState('');
+  const [savingAddPayment, setSavingAddPayment] = useState(false);
+
+  const paymentsSorted = useMemo(() => {
+    return [...payments].sort(
+      (a, b) =>
+        new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime(),
+    );
+  }, [payments]);
+
+  const latestPayment = paymentsSorted[0] ?? null;
+
+  React.useEffect(() => {
+    if (latestPayment) {
+      setNextPaymentDraft(latestPayment.endDate.slice(0, 10));
+    } else {
+      setNextPaymentDraft('');
+    }
+  }, [latestPayment?.id, latestPayment?.endDate]);
+
+  useEffect(() => {
+    if (!athlete || payments.length > 0 || !canViewPaymentSchedule) return;
+    const start =
+      subscription?.startDate?.slice(0, 10) ??
+      athlete.joinDate.slice(0, 10);
+    setAddPayStart(start);
+    setAddPayEnd('');
+    setAddPayMonths(1);
+    setAddPayPaid('');
+    setAddPayPaymentDate(todayIsoDate());
+  }, [
+    athlete?.id,
+    athlete?.joinDate,
+    subscription?.id,
+    subscription?.startDate,
+    payments.length,
+    canViewPaymentSchedule,
+  ]);
+
+  const editCategoryNames = useMemo(() => {
+    const names = new Set(categoryCatalog.map((c) => c.name));
+    if (editForm?.category) names.add(editForm.category);
+    return Array.from(names).sort((a, b) => a.localeCompare(b));
+  }, [categoryCatalog, editForm?.category]);
 
   useEffect(() => {
     if (!id) return;
@@ -55,10 +146,32 @@ export default function AthleteProfilePage() {
     async function load() {
       setLoading(true);
       setError(null);
+      setSubscription(null);
+      setPayments([]);
+      setCategoryCatalog([]);
       try {
         const found = await fetchAthleteById(id);
-        if (!cancelled) {
-          setAthlete(found);
+        if (cancelled) return;
+        setAthlete(found);
+
+        const cats = await fetchAthleteCategories({ activeOnly: true }).catch(
+          () => [],
+        );
+        if (cancelled) return;
+        setCategoryCatalog(cats);
+
+        if (canViewPaymentSchedule) {
+          const pays = await fetchPayments({ athleteId: id }).catch(() => []);
+          if (!cancelled) setPayments(pays);
+        } else if (!cancelled) {
+          setPayments([]);
+        }
+
+        try {
+          const subs = await fetchSubscriptions({ athleteId: id });
+          if (!cancelled) setSubscription(subs[0] ?? null);
+        } catch {
+          if (!cancelled) setSubscription(null);
         }
       } catch (err) {
         if (!cancelled) {
@@ -72,7 +185,69 @@ export default function AthleteProfilePage() {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, canViewPaymentSchedule]);
+
+  async function saveNextPaymentDate() {
+    if (!id || !latestPayment || !nextPaymentDraft.trim()) return;
+    setSavingNextPayment(true);
+    setError(null);
+    try {
+      await updatePaymentNextDate(latestPayment.id, nextPaymentDraft.trim());
+      const pays = await fetchPayments({ athleteId: id });
+      setPayments(pays);
+      notifySuccess('Next payment date updated');
+    } catch (err) {
+      const msg = getApiErrorMessage(err, 'Could not update next payment date.');
+      setError(msg);
+      notifyError(msg);
+    } finally {
+      setSavingNextPayment(false);
+    }
+  }
+
+  const subscriptionHasServices =
+    !!subscription?.subscriptionServices &&
+    subscription.subscriptionServices.length > 0;
+
+  async function submitAddFirstPayment() {
+    if (!id || !athlete) return;
+    if (!subscriptionHasServices) {
+      notifyError('Add a subscription with at least one service before recording a payment.');
+      return;
+    }
+    const paidNum = Number.parseFloat(addPayPaid);
+    if (!Number.isFinite(paidNum) || paidNum < 0) {
+      notifyError('Enter a valid paid amount (0 or more).');
+      return;
+    }
+    if (!addPayStart.trim()) {
+      notifyError('Select a period start date.');
+      return;
+    }
+    if (addPayEnd.trim() && addPayEnd.trim() < addPayStart.trim()) {
+      notifyError('Period end must be on or after period start.');
+      return;
+    }
+    const payDate = addPayPaymentDate.trim() || todayIsoDate();
+    setSavingAddPayment(true);
+    try {
+      await createPayment({
+        athleteId: id,
+        months: addPayMonths,
+        paidAmount: paidNum,
+        paymentDate: payDate,
+        startDate: addPayStart.trim(),
+        ...(addPayEnd.trim() ? { endDate: addPayEnd.trim() } : {}),
+      });
+      const pays = await fetchPayments({ athleteId: id });
+      setPayments(pays);
+      notifySuccess('Payment recorded');
+    } catch (err) {
+      notifyError(getApiErrorMessage(err, 'Could not record payment.'));
+    } finally {
+      setSavingAddPayment(false);
+    }
+  }
 
   function openEdit() {
     if (!athlete) return;
@@ -92,6 +267,10 @@ export default function AthleteProfilePage() {
   async function onSave(e: React.FormEvent) {
     e.preventDefault();
     if (!id || !editForm) return;
+    if (!editForm.category.trim()) {
+      setError('Select a category.');
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -164,6 +343,15 @@ export default function AthleteProfilePage() {
             <p className="mt-1 text-xs uppercase tracking-wide text-zinc-500">
               {athlete.category}
             </p>
+            {subscription?.subscriptionServices &&
+            subscription.subscriptionServices.length > 0 ? (
+              <p className="mt-2 max-w-full px-1 text-xs leading-relaxed text-zinc-400">
+                {subscription.subscriptionServices
+                  .map((ss) => ss.service?.name)
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+            ) : null}
           </div>
 
           <div className="mt-6 space-y-3 text-sm">
@@ -201,6 +389,24 @@ export default function AthleteProfilePage() {
                 {new Date(athlete.joinDate).toLocaleDateString()}
               </span>
             </div>
+            {canViewPaymentSchedule && latestPayment ? (
+              <div className="flex items-center justify-between">
+                <span className="text-zinc-500">Next payment</span>
+                <span className="text-zinc-100">
+                  {new Date(latestPayment.endDate).toLocaleDateString()}
+                </span>
+              </div>
+            ) : null}
+            {canViewPaymentSchedule &&
+            latestPayment &&
+            Number(latestPayment.remainingAmount) > 0 ? (
+              <div className="flex items-center justify-between">
+                <span className="text-zinc-500">Outstanding</span>
+                <span className="font-medium text-amber-200/90">
+                  ${Number(latestPayment.remainingAmount).toFixed(2)}
+                </span>
+              </div>
+            ) : null}
           </div>
 
           <button
@@ -223,6 +429,7 @@ export default function AthleteProfilePage() {
             <div className="flex flex-wrap gap-1">
               {[
                 { key: 'personal', label: 'Personal Info' },
+                { key: 'subscription', label: 'Subscription & billing' },
                 { key: 'fitness', label: 'Fitness Info' },
                 { key: 'medical', label: 'Medical Info' },
                 { key: 'performance', label: 'Performance History' },
@@ -265,6 +472,305 @@ export default function AthleteProfilePage() {
                     label="Category"
                     value={athlete.category}
                   />
+                  <Field
+                    label="Phone"
+                    value={athlete.phone || '—'}
+                  />
+                  <Field
+                    label="Email"
+                    value={athlete.email?.trim() ? athlete.email : '—'}
+                  />
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'subscription' && (
+              <div className="space-y-4">
+                <h3 className="text-sm font-semibold text-zinc-100">
+                  Subscription &amp; billing
+                </h3>
+
+                {!subscription ? (
+                  <p className="text-sm text-zinc-500">
+                    No subscription on file. Assign services when adding an athlete or from the
+                    subscriptions area.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs uppercase tracking-wide text-zinc-500">
+                        Status
+                      </span>
+                      <span
+                        className={
+                          subscription.status === 'ACTIVE'
+                            ? 'rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-emerald-300'
+                            : 'rounded-full bg-zinc-800 px-2 py-0.5 text-xs font-medium text-zinc-400'
+                        }
+                      >
+                        {subscription.status}
+                      </span>
+                    </div>
+
+                    <div>
+                      <div className="mb-2 text-xs uppercase tracking-wide text-zinc-500">
+                        Services
+                      </div>
+                      {subscription.subscriptionServices &&
+                      subscription.subscriptionServices.length > 0 ? (
+                        <div className="flex flex-wrap gap-2">
+                          {subscription.subscriptionServices.map((ss) => (
+                            <span
+                              key={ss.id}
+                              className="inline-flex rounded-full border border-zinc-700 bg-zinc-900/90 px-2.5 py-1 text-xs text-zinc-200"
+                            >
+                              {ss.service?.name ?? '—'}
+                              {ss.service?.price != null ? (
+                                <span className="ml-1 text-zinc-500">
+                                  (${Number(ss.service.price).toFixed(2)}/mo)
+                                </span>
+                              ) : null}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-sm text-zinc-500">No services linked.</p>
+                      )}
+                    </div>
+
+                    {(subscription.startDate || subscription.endDate) && (
+                      <div className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+                        {subscription.startDate ? (
+                          <Field
+                            label="Subscription start"
+                            value={new Date(
+                              subscription.startDate,
+                            ).toLocaleDateString()}
+                          />
+                        ) : null}
+                        {subscription.endDate ? (
+                          <Field
+                            label="Subscription end"
+                            value={new Date(subscription.endDate).toLocaleDateString()}
+                          />
+                        ) : null}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="border-t border-zinc-800 pt-4">
+                  <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                    Payments
+                  </h4>
+                  {!canViewPaymentSchedule ? (
+                    <p className="text-sm text-zinc-500">
+                      You don&apos;t have permission to view payment schedule or next payment
+                      dates.
+                    </p>
+                  ) : null}
+                  {canViewPaymentSchedule &&
+                  latestPayment &&
+                  canEditNextPaymentDate ? (
+                    <div className="mb-4 rounded-lg border border-zinc-800 bg-zinc-950/80 p-3">
+                      <div className="text-xs font-medium text-zinc-400">
+                        Edit next payment date (latest payment)
+                      </div>
+                      <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-end">
+                        <div className="min-w-0 flex-1">
+                          <label className="mb-1 block text-xs text-zinc-500">
+                            Next payment date
+                          </label>
+                          <input
+                            type="date"
+                            value={nextPaymentDraft}
+                            onChange={(e) => setNextPaymentDraft(e.target.value)}
+                            className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none ring-accent/20 focus:ring-2"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          disabled={
+                            savingNextPayment ||
+                            !nextPaymentDraft ||
+                            nextPaymentDraft === latestPayment.endDate.slice(0, 10)
+                          }
+                          onClick={() => void saveNextPaymentDate()}
+                          className="shrink-0 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-zinc-950 hover:brightness-110 disabled:opacity-50"
+                        >
+                          {savingNextPayment ? 'Saving…' : 'Save date'}
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+                  {canViewPaymentSchedule && paymentsSorted.length === 0 ? (
+                    <div className="space-y-3">
+                      <p className="text-sm text-zinc-500">
+                        No payments recorded yet.
+                      </p>
+                      {canManagePayments && subscriptionHasServices ? (
+                        <div className="rounded-lg border border-zinc-800 bg-zinc-950/80 p-3">
+                          <div className="text-xs font-medium text-zinc-400">
+                            Add first payment
+                          </div>
+                          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                              <label className="mb-1 block text-xs text-zinc-500">
+                                Months covered
+                              </label>
+                              <input
+                                type="number"
+                                min={1}
+                                step={1}
+                                value={addPayMonths}
+                                onChange={(e) =>
+                                  setAddPayMonths(
+                                    Math.max(1, Number.parseInt(e.target.value, 10) || 1),
+                                  )
+                                }
+                                className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none ring-accent/20 focus:ring-2"
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-xs text-zinc-500">
+                                Paid amount ($)
+                              </label>
+                              <input
+                                type="number"
+                                min={0}
+                                step="0.01"
+                                value={addPayPaid}
+                                onChange={(e) => setAddPayPaid(e.target.value)}
+                                placeholder="0.00"
+                                className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none ring-accent/20 focus:ring-2"
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-xs text-zinc-500">
+                                Payment date
+                              </label>
+                              <input
+                                type="date"
+                                value={addPayPaymentDate}
+                                onChange={(e) => setAddPayPaymentDate(e.target.value)}
+                                className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none ring-accent/20 focus:ring-2"
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-xs text-zinc-500">
+                                Period start
+                              </label>
+                              <input
+                                type="date"
+                                value={addPayStart}
+                                onChange={(e) => setAddPayStart(e.target.value)}
+                                className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none ring-accent/20 focus:ring-2"
+                              />
+                            </div>
+                            <div className="sm:col-span-2">
+                              <label className="mb-1 block text-xs text-zinc-500">
+                                Period end / next payment (optional)
+                              </label>
+                              <input
+                                type="date"
+                                value={addPayEnd}
+                                onChange={(e) => setAddPayEnd(e.target.value)}
+                                className="w-full max-w-xs rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none ring-accent/20 focus:ring-2"
+                              />
+                              <p className="mt-1 text-xs text-zinc-600">
+                                Leave empty to derive the end date from months covered.
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={savingAddPayment}
+                            onClick={() => void submitAddFirstPayment()}
+                            className="mt-3 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-zinc-950 hover:brightness-110 disabled:opacity-50"
+                          >
+                            {savingAddPayment ? 'Saving…' : 'Record payment'}
+                          </button>
+                        </div>
+                      ) : null}
+                      {canManagePayments && !subscriptionHasServices ? (
+                        <p className="text-sm text-zinc-500">
+                          Link this athlete to a subscription with at least one service before
+                          recording payments. You can do that from{' '}
+                          <button
+                            type="button"
+                            onClick={() => navigate('/subscriptions')}
+                            className="font-medium text-accent underline-offset-2 hover:underline"
+                          >
+                            Subscriptions
+                          </button>
+                          .
+                        </p>
+                      ) : null}
+                      {!canManagePayments ? (
+                        <p className="text-xs text-zinc-600">
+                          Recording payments requires the payment management permission.
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {canViewPaymentSchedule && paymentsSorted.length > 0 ? (
+                    <div className="overflow-x-auto rounded-lg border border-zinc-800">
+                      <table className="min-w-full text-left text-xs text-zinc-300">
+                        <thead className="bg-zinc-900/80 text-zinc-500">
+                          <tr>
+                            <th className="px-3 py-2 font-medium">Paid on</th>
+                            <th className="px-3 py-2 font-medium">Period</th>
+                            <th className="px-3 py-2 font-medium">Next payment</th>
+                            <th className="px-3 py-2 font-medium">Months</th>
+                            <th className="px-3 py-2 font-medium">Total</th>
+                            <th className="px-3 py-2 font-medium">Paid</th>
+                            <th className="px-3 py-2 font-medium">Remaining</th>
+                            <th className="px-3 py-2 font-medium">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {paymentsSorted.map((p) => (
+                            <tr
+                              key={p.id}
+                              className="border-t border-zinc-800/80 bg-zinc-950/50"
+                            >
+                              <td className="whitespace-nowrap px-3 py-2">
+                                {new Date(p.paymentDate).toLocaleDateString()}
+                              </td>
+                              <td className="whitespace-nowrap px-3 py-2">
+                                {new Date(p.startDate).toLocaleDateString()} –{' '}
+                                {new Date(p.endDate).toLocaleDateString()}
+                              </td>
+                              <td className="whitespace-nowrap px-3 py-2 text-zinc-200">
+                                {new Date(p.endDate).toLocaleDateString()}
+                              </td>
+                              <td className="px-3 py-2">{p.months}</td>
+                              <td className="px-3 py-2">
+                                ${Number(p.totalAmount).toFixed(2)}
+                              </td>
+                              <td className="px-3 py-2">
+                                ${Number(p.paidAmount).toFixed(2)}
+                              </td>
+                              <td className="px-3 py-2">
+                                ${Number(p.remainingAmount).toFixed(2)}
+                              </td>
+                              <td className="px-3 py-2">
+                                <span
+                                  className={
+                                    p.status === 'PAID'
+                                      ? 'text-emerald-400'
+                                      : 'text-amber-300'
+                                  }
+                                >
+                                  {p.status}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : null}
                 </div>
               </div>
             )}
@@ -371,11 +877,30 @@ export default function AthleteProfilePage() {
                 />
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <Input
-                  label="Category"
-                  value={editForm.category}
-                  onChange={(v) => setEditForm((p) => p && { ...p, category: v })}
-                />
+                <div>
+                  <label className="mb-1 block text-xs text-zinc-400">Category</label>
+                  <select
+                    required
+                    value={editForm.category}
+                    onChange={(e) =>
+                      setEditForm((p) => p && { ...p, category: e.target.value })
+                    }
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none ring-accent/20 focus:ring-2"
+                    disabled={editCategoryNames.length === 0}
+                  >
+                    <option value="">Select a category…</option>
+                    {editCategoryNames.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                  {editCategoryNames.length === 0 ? (
+                    <p className="mt-1 text-xs text-zinc-500">
+                      Add athlete categories in Settings.
+                    </p>
+                  ) : null}
+                </div>
                 <Select
                   label="Level"
                   value={editForm.level}
@@ -416,6 +941,14 @@ export default function AthleteProfilePage() {
       ) : null}
     </div>
   );
+}
+
+function todayIsoDate(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
 }
 
 function Field({ label, value }: { label: string; value: string }) {

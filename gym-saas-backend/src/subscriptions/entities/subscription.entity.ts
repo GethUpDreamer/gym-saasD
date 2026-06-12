@@ -1,8 +1,8 @@
-import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { BaseEntityWithOrg } from '../../common/entities/base-entity-with-org.entity';
 import { Athlete } from '../../athletes/entities/athlete.entity';
-import { SubscriptionPlan } from '../../subscription-plans/entities/subscription-plan.entity';
 import { SubscriptionStatus } from '../enums/subscription-status.enum';
+import { SubscriptionServiceEntity } from './subscription-service.entity';
 
 /**
  * Links a member to a plan. Future: partial renewals, proration, invoices, online billing.
@@ -13,16 +13,17 @@ export class Subscription extends BaseEntityWithOrg {
   @JoinColumn({ name: 'athleteId' })
   athlete: Athlete;
 
-  @ManyToOne(() => SubscriptionPlan, { onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'planId' })
-  plan: SubscriptionPlan;
+  @OneToMany(() => SubscriptionServiceEntity, (ss) => ss.subscription, {
+    cascade: false,
+  })
+  subscriptionServices: SubscriptionServiceEntity[];
 
-  @Column({ type: 'date' })
-  startDate: string;
+  @Column({ type: 'date', nullable: true })
+  startDate: string | null;
 
   /** Last calendar day the subscription is valid (inclusive). */
-  @Column({ type: 'date' })
-  endDate: string;
+  @Column({ type: 'date', nullable: true })
+  endDate: string | null;
 
   @Column({
     type: 'enum',

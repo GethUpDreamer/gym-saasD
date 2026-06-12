@@ -1,11 +1,6 @@
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Subscription } from '../subscriptions/entities/subscription.entity';
 import { CreateSubscriptionPlanDto } from './dto/create-subscription-plan.dto';
 import { UpdateSubscriptionPlanDto } from './dto/update-subscription-plan.dto';
 import { SubscriptionPlan } from './entities/subscription-plan.entity';
@@ -15,8 +10,6 @@ export class SubscriptionPlansService {
   constructor(
     @InjectRepository(SubscriptionPlan)
     private readonly plans: Repository<SubscriptionPlan>,
-    @InjectRepository(Subscription)
-    private readonly subscriptions: Repository<Subscription>,
   ) {}
 
   async create(
@@ -71,14 +64,7 @@ export class SubscriptionPlansService {
 
   async remove(organizationId: string, id: string): Promise<void> {
     await this.findOne(organizationId, id);
-    const inUse = await this.subscriptions.exists({
-      where: { organizationId, plan: { id } },
-    });
-    if (inUse) {
-      throw new ConflictException(
-        'Cannot delete a plan that is referenced by subscriptions',
-      );
-    }
+    // Legacy plans are no longer tied to subscriptions in the new services model.
     await this.plans.delete({ id, organizationId });
   }
 }

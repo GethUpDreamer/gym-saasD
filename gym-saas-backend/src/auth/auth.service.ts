@@ -3,7 +3,6 @@ import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { Repository } from 'typeorm';
-import { Organization } from '../organizations/entities/organization.entity';
 import { User } from '../users/entities/user.entity';
 import { LoginDto } from './dto/login.dto';
 import { JwtPayload } from './interfaces/jwt-payload.interface';
@@ -13,8 +12,6 @@ export class AuthService {
   constructor(
     @InjectRepository(User)
     private readonly users: Repository<User>,
-    @InjectRepository(Organization)
-    private readonly organizations: Repository<Organization>,
     private readonly jwt: JwtService,
   ) {}
 
@@ -49,21 +46,5 @@ export class AuthService {
     };
     const accessToken = await this.jwt.signAsync(payload);
     return { accessToken, user };
-  }
-
-  async getDevCredentials(): Promise<{ organizationId: string; organizationName: string; email: string; role: string }[]> {
-    const [allUsers, allOrgs] = await Promise.all([
-      this.users.find({ select: ['organizationId', 'email', 'role', 'isActive'] }),
-      this.organizations.find({ select: ['id', 'name'] }),
-    ]);
-    const orgMap = new Map(allOrgs.map(o => [o.id, o.name]));
-    return allUsers
-      .filter(u => u.isActive)
-      .map(u => ({
-        organizationId: u.organizationId,
-        organizationName: orgMap.get(u.organizationId) ?? 'Unknown',
-        email: u.email,
-        role: u.role,
-      }));
   }
 }

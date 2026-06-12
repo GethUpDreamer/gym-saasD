@@ -1,15 +1,25 @@
 # Gym SaaS (Multi-Tenant)
 
 Full-stack multi-tenant Gym SaaS:
-- Backend: NestJS + TypeORM + PostgreSQL
-- Frontend: React + TypeScript + Vite + Tailwind
-- Portals: `SUPER_ADMIN` (system) and organization users (`ADMIN`, `COACH`, `STAFF`)
 
-## Project Structure
+- **Backend:** NestJS + TypeORM + PostgreSQL
+- **Frontend:** React + TypeScript + Vite + Tailwind
+- **Portals:** `SUPER_ADMIN` (system) and organization users (`ADMIN`, `COACH`, `STAFF`)
 
-- `gym-saas-backend` - NestJS API
-- `gym-saas-admin-ui` - React admin dashboard
-- `docker-compose.yml` - runs DB, pgAdmin, backend, frontend
+## Project structure
+
+```
+gym-saas/
+├── docker-compose.yml      # PostgreSQL, pgAdmin, backend, frontend
+├── gym-saas-backend/       # NestJS API
+└── gym-saas-admin-ui/      # React admin dashboard
+```
+
+| Path | Description |
+|------|-------------|
+| `gym-saas-backend` | NestJS API |
+| `gym-saas-admin-ui` | React admin dashboard |
+| `docker-compose.yml` | PostgreSQL, pgAdmin, backend, frontend |
 
 ## Prerequisites
 
@@ -17,69 +27,91 @@ Full-stack multi-tenant Gym SaaS:
 - npm 10+
 - Docker + Docker Compose
 
-## Quick Start (Docker - Recommended)
+## Quick start (Docker — recommended)
 
-1. From the root folder:
-
-```bash
-cd /path/to/SaaS
-```
-
-2. Create Docker volume once (required by `docker-compose.yml`):
+### 1. Clone and enter the project
 
 ```bash
-docker volume create gym-saas-postgres-data
+git clone <your-repo-url>
+cd gym-saas
 ```
 
-3. Build and run all services:
+### 2. Start everything
 
 ```bash
 docker compose up --build -d
 ```
 
-### Docker Hub fails with `IPv6` / `network is unreachable`
+Docker Compose creates the Postgres data volume automatically on first run.
 
-If builds fail on `Head "https://registry-1.docker.io/...": dial tcp [...]:443: connect: network is unreachable`, Docker is usually trying **IPv6** to reach Docker Hub and your machine has no working IPv6 route.
+### 3. Open the apps
 
-Try one of these (Linux):
+| Service | URL |
+|---------|-----|
+| **Frontend (admin UI)** | http://localhost:5173 |
+| **Backend API** | http://localhost:3001 |
+| **pgAdmin** | http://localhost:5050 |
 
-- **Prefer IPv4 for name resolution** — edit `/etc/gai.conf` and uncomment (or add) a line so IPv4 is preferred, e.g. `precedence ::ffff:0:0/96  100`, then retry `docker compose up --build -d`.
-- **Docker Engine** — in `/etc/docker/daemon.json` set `"ipv6": false` (and restart Docker). Exact keys depend on your Docker version; see [Docker daemon docs](https://docs.docker.com/config/daemon/).
-- **Pre-pull on a working network** — `docker pull node:20-alpine`, `docker pull postgres:16`, etc., then run compose again.
-- **Compose** — this repo sets `network: host` on **build** so pulls can use the host network stack (mainly helps on Linux). On Docker Desktop (Windows/macOS), if builds misbehave, remove the `network: host` lines under each `build:` in `docker-compose.yml`.
+The backend maps host port **3001** → container **3000** so it does not clash with other apps on `:3000`.
 
-4. Open apps:
-- Frontend: [http://localhost:5173](http://localhost:5173)
-- Backend API: [http://localhost:3001](http://localhost:3001) (mapped from container port 3000 to avoid clashes with other apps on host `:3000`)
-- pgAdmin: [http://localhost:5050](http://localhost:5050)
+### 4. Log in
 
-5. Seed SUPER_ADMIN user:
+On first boot the backend **auto-seeds** test users (`SYSTEM_USERS_SEED_ON_BOOT=true` in `docker-compose.yml`). No manual seed step is required for a fresh setup.
 
-```bash
-docker exec -it gym-saas-backend npm run seed:super-admin
-```
+**Development login page:** while running in dev mode (`npm run dev`, including Docker), the login form shows dropdowns with the seeded test accounts so you can sign in quickly.
 
-Default seeded credentials:
-- organization id: `779e1a88-1027-4ac0-bb29-61ce602ea823`
-- email: `superadmin@saas.com`
-- password: `Admin1234!`
+#### Test accounts (default seed)
 
-6. Stop services:
+| Role | Organization ID | Email | Password |
+|------|-----------------|-------|----------|
+| **Super Admin** (system portal) | `779e1a88-1027-4ac0-bb29-61ce602ea823` | `superadmin@saas.com` | `Admin1234!` |
+| **Org Admin** (default gym) | `779e1a88-1027-4ac0-bb29-61ce602ea823` | `admin@default-gym.local` | `Admin1234!` |
+
+- Super Admin → `/system/dashboard`, organizations, categories, etc.
+- Org Admin → organization dashboard, athletes, subscriptions, etc.
+
+#### pgAdmin (optional)
+
+- Email: `admin@admin.com`
+- Password: `Admin1234!`
+- Server host: `db` (from inside pgAdmin container) or `host.docker.internal` / your machine IP from the host
+- Port: `5432` (inside Docker network) or `5433` from your host
+- Database: `gym_saas` · User: `postgres` · Password: `postgres`
+
+### 5. Stop services
 
 ```bash
 docker compose down
 ```
 
-## Local Development (without Docker)
+Remove containers **and** the database volume (full reset):
 
-## 1) Database
+```bash
+docker compose down -v
+```
+
+### Docker Hub / IPv6 build errors
+
+If builds fail with `network is unreachable` when pulling from Docker Hub, Docker may be using IPv6 without a working route. On Linux, try:
+
+- Prefer IPv4 in `/etc/gai.conf` (e.g. `precedence ::ffff:0:0/96  100`), then retry.
+- Set `"ipv6": false` in `/etc/docker/daemon.json` and restart Docker.
+- Pre-pull images: `docker pull node:20-alpine`, `docker pull postgres:16`.
+- This repo uses `network: host` on **build** (Linux). On Docker Desktop (Windows/macOS), remove those lines under each `build:` in `docker-compose.yml` if builds misbehave.
+
+## Local development (without Docker)
+
+### 1. Database
 
 Run PostgreSQL locally and create a database named `gym_saas`.
 
-Default backend local connection (from `.env`):
-- `postgres://postgres:postgres@localhost:5433/gym_saas`
+Default connection (see `gym-saas-backend/.env`):
 
-## 2) Backend
+```
+postgres://postgres:postgres@localhost:5433/gym_saas
+```
+
+### 2. Backend
 
 ```bash
 cd gym-saas-backend
@@ -87,15 +119,17 @@ npm install
 npm run start:dev
 ```
 
-Backend runs at `http://localhost:3000`.
+API: http://localhost:3000
 
-Optional seed:
+Seed users manually if needed:
 
 ```bash
 npm run seed:super-admin
 ```
 
-## 3) Frontend
+Or set `SYSTEM_USERS_SEED_ON_BOOT=true` in `.env` to seed on startup (same as Docker).
+
+### 3. Frontend
 
 ```bash
 cd gym-saas-admin-ui
@@ -103,74 +137,75 @@ npm install
 npm run dev
 ```
 
-Frontend runs at `http://localhost:5173`.
+UI: http://localhost:5173
 
-## Environment Variables
+Point the UI at your local API:
 
-Backend env file: `gym-saas-backend/.env`
+```bash
+# gym-saas-admin-ui/.env.local (create if missing)
+VITE_API_URL=http://localhost:3000
+```
 
-Important keys:
-- `DATABASE_URL`
-- `TYPEORM_SYNCHRONIZE`
-- `PORT`
-- `CORS_ORIGIN`
-- `JWT_SECRET`
-- `JWT_EXPIRES_IN`
+## Environment variables
 
-Mail config (optional):
-- `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASS`, `MAIL_FROM`, `MAIL_ENABLED`
+**Backend** — `gym-saas-backend/.env`
 
-Frontend API URL:
-- Docker mode uses `VITE_API_URL=http://localhost:3001` (already in compose; matches backend host port)
-- Local dev with backend on `3000`: set `VITE_API_URL=http://localhost:3000` (or match your backend port)
+| Key | Purpose |
+|-----|---------|
+| `DATABASE_URL` | PostgreSQL connection string |
+| `TYPEORM_SYNCHRONIZE` | Auto-sync schema (`true` in dev only) |
+| `PORT` | API port (default `3000`) |
+| `CORS_ORIGIN` | Allowed frontend origins |
+| `JWT_SECRET` | Signing secret — change in production |
+| `JWT_EXPIRES_IN` | Token lifetime (e.g. `7d`) |
+| `SYSTEM_USERS_SEED_ON_BOOT` | `true` seeds default org + test users on boot |
 
-## Role/Portal Routing
+Optional mail: `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASS`, `MAIL_FROM`, `MAIL_ENABLED`
 
-- System portal (SUPER_ADMIN): `/system/*`
-  - Examples: `/system/dashboard`, `/system/organizations`, `/system/categories`
-- Organization portal users: org dashboard and org modules
+Optional seed overrides: `SEED_ORG_ID`, `SEED_SUPER_ADMIN_EMAIL`, `SEED_ORG_ADMIN_EMAIL`, `SEED_*_PASSWORD`
 
-## Features Included
+**Frontend**
+
+| Key | Purpose |
+|-----|---------|
+| `VITE_API_URL` | Backend base URL (`http://localhost:3001` in Docker, `http://localhost:3000` for local backend) |
+
+## Role / portal routing
+
+| Role | Routes |
+|------|--------|
+| `SUPER_ADMIN` | `/system/*` — e.g. `/system/dashboard`, `/system/organizations`, `/system/categories` |
+| Org users (`ADMIN`, `COACH`, `STAFF`) | `/dashboard`, `/org/*` modules |
+
+## Features
 
 - Multi-tenant organizations
-- JWT auth + role guards
-- System/organization portal separation
-- Athletes, subscriptions, payments, attendance, badges/performance
-- Dashboard stats + charts
-- i18n (FR/EN/AR) + RTL support
+- JWT auth + RBAC role guards
+- System vs organization portal separation
+- Athletes, subscriptions, payments, attendance, badges / performance
+- Dashboard stats and charts
+- i18n (FR / EN / AR) + RTL
 - Toast notifications
-- Dynamic system-level gym categories linked to organizations
+- System-level gym categories linked to organizations
 
-## Build Commands
-
-Backend:
+## Build
 
 ```bash
-cd gym-saas-backend
-npm run build
+# Backend
+cd gym-saas-backend && npm run build
+
+# Frontend
+cd gym-saas-admin-ui && npm run build
 ```
 
-Frontend:
-
-```bash
-cd gym-saas-admin-ui
-npm run build
-```
+Production builds hide the dev login dropdowns (they only appear when `import.meta.env.DEV` is true).
 
 ## Troubleshooting
 
-- If Docker DB volume is missing:
-
-```bash
-docker volume create gym-saas-postgres-data
-```
-
-- If login fails after fresh setup:
-  - ensure backend is running
-  - run seed command for SUPER_ADMIN
-  - use correct organization id/email/password
-
-- If frontend shows network error:
-  - confirm backend is reachable (Docker: `http://localhost:3001`; local dev often `http://localhost:3000`)
-  - confirm `VITE_API_URL` matches that URL
-
+| Problem | What to try |
+|---------|-------------|
+| Login fails on fresh setup | Confirm backend is up; check seeded emails/passwords above; org ID must match |
+| Frontend network error | Backend reachable? Docker: `http://localhost:3001` · local: `http://localhost:3000` · `VITE_API_URL` must match |
+| Container name conflict | `docker rm gym-saas-postgres gym-saas-pgadmin gym-saas-backend gym-saas-admin-ui` then `docker compose up -d` |
+| Missing DB volume | `docker volume create gym-saas-postgres-data` |
+| Re-seed users manually | `docker exec -it gym-saas-backend npm run seed:super-admin` |

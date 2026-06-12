@@ -1,21 +1,18 @@
 import {
-  ConflictException,
+  BadRequestException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
+import { In, LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
 import { Athlete } from '../athletes/entities/athlete.entity';
 import { Payment } from '../payments/entities/payment.entity';
-import {
-  computeInclusiveEndDate,
-  utcTodayDateString,
-} from '../common/utils/subscription-dates';
-import { SubscriptionPlan } from '../subscription-plans/entities/subscription-plan.entity';
+import { utcTodayDateString } from '../common/utils/subscription-dates';
+import { ServiceEntity } from '../services/entities/service.entity';
 import { CreateSubscriptionDto } from './dto/create-subscription.dto';
 import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 import { Subscription } from './entities/subscription.entity';
-import { NotificationService } from '../notifications/notification.service';
+import { SubscriptionServiceEntity } from './entities/subscription-service.entity';
 import { SubscriptionStatus } from './enums/subscription-status.enum';
 
 @Injectable()
@@ -23,13 +20,14 @@ export class SubscriptionsService {
   constructor(
     @InjectRepository(Subscription)
     private readonly subscriptions: Repository<Subscription>,
-    @InjectRepository(SubscriptionPlan)
-    private readonly plans: Repository<SubscriptionPlan>,
+    @InjectRepository(SubscriptionServiceEntity)
+    private readonly subscriptionServices: Repository<SubscriptionServiceEntity>,
+    @InjectRepository(ServiceEntity)
+    private readonly services: Repository<ServiceEntity>,
     @InjectRepository(Athlete)
     private readonly athletes: Repository<Athlete>,
     @InjectRepository(Payment)
     private readonly payments: Repository<Payment>,
-    private readonly notifications: NotificationService,
   ) {}
 
   async create(
@@ -37,49 +35,62 @@ export class SubscriptionsService {
     dto: CreateSubscriptionDto,
   ): Promise<Subscription> {
     await this.ensureAthleteInOrg(organizationId, dto.athleteId);
-    const plan = await this.plans.findOne({
-      where: { id: dto.planId, organizationId },
+    const serviceIds = [...new Set(dto.serviceIds)];
+    const found = await this.services.find({
+      where: { id: In(serviceIds), organizationId, isActive: true },
     });
-    if (!plan) {
-      throw new NotFoundException(`Subscription plan ${dto.planId} not found`);
-    }
-    const startDate = dto.startDate ?? utcTodayDateString();
-    const endDate = computeInclusiveEndDate(startDate, plan.durationInDays);
-    const sub = this.subscriptions.create({
-      organizationId,
-      athlete: { id: dto.athleteId },
-      plan,
-      startDate,
-      endDate,
-      status: dto.status ?? SubscriptionStatus.ACTIVE,
-    });
-    const saved = await this.subscriptions.save(sub);
-    const withRelations = await this.subscriptions.findOne({
-      where: { id: saved.id, organizationId },
-      relations: ['athlete', 'plan'],
-    });
-    if (withRelations) {
-      void this.notifications.sendSubscriptionCreated(
-        withRelations.athlete,
-        withRelations,
+    if (found.length !== serviceIds.length) {
+      throw new BadRequestException(
+        'One or more services are invalid or inactive',
       );
     }
-    return saved;
+
+    let subscription = await this.subscriptions.findOne({
+      where: { organizationId, athlete: { id: dto.athleteId } },
+      relations: ['athlete'],
+    });
+
+    if (!subscription) {
+      subscription = await this.subscriptions.save(
+        this.subscriptions.create({
+          organizationId,
+          athlete: { id: dto.athleteId } as Athlete,
+          status: SubscriptionStatus.ACTIVE,
+          startDate: null,
+          endDate: null,
+        }),
+      );
+    }
+
+    await this.subscriptionServices.delete({ subscription: { id: subscription.id } });
+    await this.subscriptionServices.insert(
+      serviceIds.map((serviceId) => ({
+        subscription: { id: subscription!.id } as Subscription,
+        service: { id: serviceId } as ServiceEntity,
+      })),
+    );
+    return this.findByAthlete(organizationId, dto.athleteId);
   }
 
-  async findAll(
-    organizationId: string,
-    athleteId?: string,
-  ): Promise<Subscription[]> {
-    const where: Record<string, unknown> = { organizationId };
-    if (athleteId) {
-      where.athlete = { id: athleteId };
-    }
+  async findAll(organizationId: string): Promise<Subscription[]> {
     return this.subscriptions.find({
-      where,
-      relations: ['athlete', 'plan'],
+      where: { organizationId },
+      relations: ['athlete', 'subscriptionServices', 'subscriptionServices.service'],
       order: { createdAt: 'DESC' },
     });
+  }
+
+  async findByAthlete(
+    organizationId: string,
+    athleteId: string,
+  ): Promise<Subscription> {
+    await this.ensureAthleteInOrg(organizationId, athleteId);
+    const sub = await this.subscriptions.findOne({
+      where: { organizationId, athlete: { id: athleteId } },
+      relations: ['athlete', 'subscriptionServices', 'subscriptionServices.service'],
+    });
+    if (!sub) throw new NotFoundException(`Subscription for athlete ${athleteId} not found`);
+    return sub;
   }
 
   async findActiveForAthlete(
@@ -88,23 +99,22 @@ export class SubscriptionsService {
   ): Promise<Subscription | null> {
     await this.ensureAthleteInOrg(organizationId, athleteId);
     const today = utcTodayDateString();
-    return this.subscriptions.findOne({
+    const hasActivePaidRange = await this.payments.exists({
       where: {
         organizationId,
         athlete: { id: athleteId },
-        status: SubscriptionStatus.ACTIVE,
         startDate: LessThanOrEqual(today),
         endDate: MoreThanOrEqual(today),
       },
-      relations: ['plan', 'athlete'],
-      order: { endDate: 'DESC' },
     });
+    if (!hasActivePaidRange) return null;
+    return this.findByAthlete(organizationId, athleteId);
   }
 
   async findOne(organizationId: string, id: string): Promise<Subscription> {
     const sub = await this.subscriptions.findOne({
       where: { id, organizationId },
-      relations: ['athlete', 'plan'],
+      relations: ['athlete', 'subscriptionServices', 'subscriptionServices.service'],
     });
     if (!sub) {
       throw new NotFoundException(`Subscription ${id} not found`);
@@ -118,46 +128,28 @@ export class SubscriptionsService {
     dto: UpdateSubscriptionDto,
   ): Promise<Subscription> {
     const sub = await this.findOne(organizationId, id);
-    if (dto.athleteId !== undefined) {
-      await this.ensureAthleteInOrg(organizationId, dto.athleteId);
-      sub.athlete = { id: dto.athleteId } as Athlete;
+    const serviceIds = [...new Set(dto.serviceIds)];
+    const found = await this.services.find({
+      where: { id: In(serviceIds), organizationId, isActive: true },
+    });
+    if (found.length !== serviceIds.length) {
+      throw new BadRequestException(
+        'One or more services are invalid or inactive',
+      );
     }
-    let plan = sub.plan;
-    if (dto.planId !== undefined) {
-      const next = await this.plans.findOne({
-        where: { id: dto.planId, organizationId },
-      });
-      if (!next) {
-        throw new NotFoundException(
-          `Subscription plan ${dto.planId} not found`,
-        );
-      }
-      plan = next;
-      sub.plan = next;
-    }
-    if (dto.startDate !== undefined) {
-      sub.startDate = dto.startDate;
-    }
-    if (dto.status !== undefined) {
-      sub.status = dto.status;
-    }
-    if (dto.planId !== undefined || dto.startDate !== undefined) {
-      const start = sub.startDate;
-      sub.endDate = computeInclusiveEndDate(start, plan.durationInDays);
-    }
-    return this.subscriptions.save(sub);
+    await this.subscriptionServices.delete({ subscription: { id: sub.id } });
+    await this.subscriptionServices.insert(
+      serviceIds.map((serviceId) => ({
+        subscription: { id: sub.id } as Subscription,
+        service: { id: serviceId } as ServiceEntity,
+      })),
+    );
+    return this.findOne(organizationId, sub.id);
   }
 
   async remove(organizationId: string, id: string): Promise<void> {
     const sub = await this.findOne(organizationId, id);
-    const hasPayments = await this.payments.exists({
-      where: { organizationId, subscription: { id: sub.id } },
-    });
-    if (hasPayments) {
-      throw new ConflictException(
-        'Cannot delete a subscription that has payments recorded',
-      );
-    }
+    await this.subscriptionServices.delete({ subscription: { id: sub.id } });
     await this.subscriptions.remove(sub);
   }
 

@@ -42,6 +42,16 @@ export function AdminLayout() {
     return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
   }, [location.pathname, t]);
 
+  const hiddenTitleRoutes = new Set([
+    '/subscriptions',
+    '/attendance',
+    '/payments',
+    '/badges',
+  ]);
+  const showPageTitle =
+    !location.pathname.startsWith('/org/') &&
+    !hiddenTitleRoutes.has(location.pathname);
+
   return (
     <div className="min-h-screen bg-zinc-950">
       <div className="flex">
@@ -55,16 +65,18 @@ export function AdminLayout() {
             onLogout={logout}
           />
           <main className="flex-1 px-6 py-6">
-            <div className="mb-5 flex items-end justify-between gap-4">
-              <div>
-                <h1 className="text-2xl font-semibold text-zinc-100">
-                  {title}
-                </h1>
+            {showPageTitle ? (
+              <div className="mb-5 flex items-end justify-between gap-4">
+                <div>
+                  <h1 className="text-2xl font-semibold text-zinc-100">
+                    {title}
+                  </h1>
+                </div>
+                <div className="hidden md:block">
+                  <div className="text-xs text-zinc-500">v0.1</div>
+                </div>
               </div>
-              <div className="hidden md:block">
-                <div className="text-xs text-zinc-500">v0.1</div>
-              </div>
-            </div>
+            ) : null}
             <Outlet />
           </main>
         </div>

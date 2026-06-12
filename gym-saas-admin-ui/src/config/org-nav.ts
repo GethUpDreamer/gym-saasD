@@ -9,6 +9,7 @@ export type OrgNavItem = {
 
 export const ORG_NAV_ITEMS: OrgNavItem[] = [
   { to: '/dashboard', labelKey: 'sidebar.dashboard' },
+  { to: '/org/users', labelKey: 'sidebar.users', permission: OrgPermission.USER_MANAGE },
   { to: '/org/calendar', labelKey: 'sidebar.calendar', permission: OrgPermission.CALENDAR_VIEW },
   { to: '/org/athletes', labelKey: 'sidebar.athletes' },
   { to: '/subscriptions', labelKey: 'sidebar.subscriptions' },

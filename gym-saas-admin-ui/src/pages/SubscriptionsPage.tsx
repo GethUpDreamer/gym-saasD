@@ -23,11 +23,6 @@ export default function SubscriptionsPage() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="text-lg font-semibold text-zinc-100">Subscriptions</h2>
-        <p className="mt-1 text-sm text-zinc-400">Active & historical membership subscriptions.</p>
-      </div>
-
       <div className="overflow-auto rounded-xl border border-zinc-800">
         <table className="min-w-full text-sm">
           <thead className="bg-zinc-900 text-xs uppercase text-zinc-400">

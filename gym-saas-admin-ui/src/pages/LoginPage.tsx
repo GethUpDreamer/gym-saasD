@@ -1,42 +1,45 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/auth-context';
 import { getOrganizationId } from '../auth/auth-storage';
-import { api } from '../services/api';
+import {
+  DEV_DEFAULT_ORG_ID,
+  DEV_TEST_ACCOUNT_PRESETS,
+  DEV_TEST_EMAILS,
+  DEV_TEST_ORGANIZATIONS,
+  DEV_TEST_PASSWORDS,
+} from '../config/dev-test-accounts';
 
-const DEV_PASSWORD = 'Dev1234!';
-
-type DevCredential = {
-  organizationId: string;
-  organizationName: string;
-  email: string;
-  role: string;
-};
+const isDev = import.meta.env.DEV;
 
 export default function LoginPage() {
   const navigate = useNavigate();
   const { login, loading } = useAuth();
 
   const storedOrganizationId = useMemo(() => getOrganizationId() ?? '', []);
-  const [useStoredOrg, setUseStoredOrg] = useState(storedOrganizationId !== '');
-  const [organizationId, setOrganizationId] = useState(storedOrganizationId);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [useStoredOrg, setUseStoredOrg] = useState(
+    !isDev && storedOrganizationId !== '',
+  );
+  const [organizationId, setOrganizationId] = useState(
+    isDev ? DEV_DEFAULT_ORG_ID : storedOrganizationId,
+  );
+  const [email, setEmail] = useState(
+    isDev ? DEV_TEST_EMAILS[0].value : '',
+  );
+  const [password, setPassword] = useState(
+    isDev ? DEV_TEST_PASSWORDS[0].value : '',
+  );
+  const [presetId, setPresetId] = useState(DEV_TEST_ACCOUNT_PRESETS[0].id);
   const [error, setError] = useState<string | null>(null);
-  const [showDev, setShowDev] = useState(false);
-  const [devCredentials, setDevCredentials] = useState<DevCredential[]>([]);
 
-  useEffect(() => {
-    api.get<DevCredential[]>('/auth/dev-credentials')
-      .then(res => setDevCredentials(res.data))
-      .catch(() => {});
-  }, []);
-
-  function fillDevCreds(cred: DevCredential) {
-    setOrganizationId(cred.organizationId);
-    setEmail(cred.email);
-    setPassword(DEV_PASSWORD);
+  function applyPreset(id: string) {
+    const preset = DEV_TEST_ACCOUNT_PRESETS.find((p) => p.id === id);
+    if (!preset) return;
+    setPresetId(id);
     setUseStoredOrg(false);
+    setOrganizationId(preset.organizationId);
+    setEmail(preset.email);
+    setPassword(preset.password);
   }
 
   async function onSubmit(e: React.FormEvent) {
@@ -54,6 +57,10 @@ export default function LoginPage() {
     }
   }
 
+  const selectClassName =
+    'w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none ring-accent/20 focus:ring-2';
+  const inputClassName = selectClassName;
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-zinc-950 px-4">
       <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-950/60 p-6 shadow-sm">
@@ -66,11 +73,31 @@ export default function LoginPage() {
         </div>
 
         <form className="mt-6 space-y-4" onSubmit={onSubmit}>
-          {storedOrganizationId ? (
-            <div className="rounded-lg border border-zinc-800 bg-zinc-950/40 p-3 text-sm">
-              <div className="text-zinc-300">
-                Using saved organization:
+          {isDev ? (
+            <div className="space-y-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
+              <div className="text-xs font-semibold uppercase tracking-wide text-amber-200/90">
+                Dev test login
               </div>
+              <div>
+                <label className="mb-1 block text-xs text-zinc-400">Quick pick</label>
+                <select
+                  value={presetId}
+                  onChange={(e) => applyPreset(e.target.value)}
+                  className={selectClassName}
+                >
+                  {DEV_TEST_ACCOUNT_PRESETS.map((preset) => (
+                    <option key={preset.id} value={preset.id}>
+                      {preset.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          ) : null}
+
+          {!isDev && storedOrganizationId ? (
+            <div className="rounded-lg border border-zinc-800 bg-zinc-950/40 p-3 text-sm">
+              <div className="text-zinc-300">Using saved organization:</div>
               <div className="mt-1 font-mono text-xs text-zinc-100">
                 {storedOrganizationId}
               </div>
@@ -86,43 +113,87 @@ export default function LoginPage() {
 
           {!useStoredOrg ? (
             <div>
-              <label className="mb-1 block text-xs text-zinc-400">
-                Organization ID
-              </label>
-              <input
-                value={organizationId}
-                onChange={(e) => setOrganizationId(e.target.value)}
-                className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none ring-accent/20 focus:ring-2"
-                placeholder="e.g. uuid"
-              />
+              <label className="mb-1 block text-xs text-zinc-400">Organization ID</label>
+              {isDev ? (
+                <select
+                  value={organizationId}
+                  onChange={(e) => setOrganizationId(e.target.value)}
+                  className={selectClassName}
+                >
+                  {DEV_TEST_ORGANIZATIONS.map((org) => (
+                    <option key={org.id} value={org.id}>
+                      {org.label} ({org.id})
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  value={organizationId}
+                  onChange={(e) => setOrganizationId(e.target.value)}
+                  className={inputClassName}
+                  placeholder="e.g. uuid"
+                />
+              )}
             </div>
           ) : null}
 
           <div>
             <label className="mb-1 block text-xs text-zinc-400">Email</label>
-            <input
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none ring-accent/20 focus:ring-2"
-              placeholder="admin@org.com"
-              type="email"
-              autoComplete="email"
-            />
+            {isDev ? (
+              <select
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className={selectClassName}
+              >
+                {DEV_TEST_EMAILS.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className={inputClassName}
+                placeholder="admin@org.com"
+                type="email"
+                autoComplete="email"
+              />
+            )}
           </div>
 
           <div>
             <label className="mb-1 block text-xs text-zinc-400">Password</label>
-            <input
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none ring-accent/20 focus:ring-2"
-              placeholder="••••••••"
-              type="password"
-              autoComplete="current-password"
-            />
+            {isDev ? (
+              <select
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className={selectClassName}
+              >
+                {DEV_TEST_PASSWORDS.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className={inputClassName}
+                placeholder="••••••••"
+                type="password"
+                autoComplete="current-password"
+              />
+            )}
           </div>
 
-          {error ? <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-200">{error}</div> : null}
+          {error ? (
+            <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-200">
+              {error}
+            </div>
+          ) : null}
 
           <button
             disabled={loading}
@@ -132,41 +203,7 @@ export default function LoginPage() {
             {loading ? 'Signing in...' : 'Sign in'}
           </button>
         </form>
-
-          {devCredentials.length > 0 ? (
-            <div className="mt-4">
-              <button
-                type="button"
-                onClick={() => setShowDev(!showDev)}
-                className="flex w-full items-center justify-between rounded-lg border border-zinc-800 px-3 py-2 text-xs text-zinc-500 hover:text-zinc-300"
-              >
-                Dev Credentials ({devCredentials.length})
-                <span className={`transition-transform ${showDev ? 'rotate-180' : ''}`}>▾</span>
-              </button>
-              {showDev ? (
-                <div className="mt-2 space-y-1 rounded-lg border border-zinc-800 bg-zinc-950/40 p-2 text-xs">
-                  {devCredentials.map((cred) => (
-                    <button
-                      key={`${cred.organizationId}-${cred.email}`}
-                      type="button"
-                      onClick={() => fillDevCreds(cred)}
-                      className="w-full rounded px-2 py-2 text-left hover:bg-zinc-800"
-                    >
-                      <div className="font-semibold text-zinc-200">{cred.organizationName}</div>
-                      <div className="text-zinc-500">{cred.email}</div>
-                      <div className="mt-0.5 text-zinc-600">
-                        <span className="text-accent">{cred.role}</span>
-                        {' '}&middot;{' '}
-                        <span className="font-mono">{DEV_PASSWORD}</span>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
       </div>
     </div>
   );
 }
-

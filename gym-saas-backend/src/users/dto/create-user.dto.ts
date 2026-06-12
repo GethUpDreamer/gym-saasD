@@ -1,17 +1,20 @@
 import {
-  IsBoolean,
+  ArrayUnique,
   IsEmail,
-  IsEnum,
+  IsArray,
   IsNotEmpty,
-  IsOptional,
   IsString,
   IsUUID,
   MaxLength,
   MinLength,
 } from 'class-validator';
-import { UserRole } from '../enums/user-role.enum';
 
 export class CreateUserDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(160)
+  name: string;
+
   @IsEmail()
   @MaxLength(320)
   email: string;
@@ -22,15 +25,8 @@ export class CreateUserDto {
   @MaxLength(128)
   password: string;
 
-  @IsEnum(UserRole)
-  @IsOptional()
-  role?: UserRole;
-
-  @IsBoolean()
-  @IsOptional()
-  isActive?: boolean;
-
-  @IsUUID('4')
-  @IsOptional()
-  athleteId?: string;
+  @IsArray()
+  @ArrayUnique()
+  @IsUUID('4', { each: true })
+  roles: string[];
 }

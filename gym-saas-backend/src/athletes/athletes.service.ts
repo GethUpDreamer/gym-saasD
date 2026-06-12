@@ -74,8 +74,10 @@ export class AthletesService {
   }
 
   /**
-   * Latest ACTIVE/EXPIRED subscription per athlete; due if expired by date/status
-   * or ACTIVE with end date within the next 5 UTC days (inclusive).
+   * Athletes whose next payment / period end is in the past (overdue) or within the
+   * next 5 UTC calendar days (due soon). Uses the latest payment row's endDate
+   * when present (same as "next payment date" in the product); otherwise falls back to the
+   * latest subscription's endDate.
    */
   async findDuePayments(
     organizationId: string,
@@ -86,44 +88,60 @@ export class AthletesService {
     const rows = await this.subscriptions.manager.query<
       {
         athleteId: string;
-        endDate: string | Date;
-        status: string;
         firstName: string;
         lastName: string;
         phone: string;
+        paymentEnd: string | Date | null;
+        subEnd: string | Date | null;
       }[]
     >(
       `
-      SELECT DISTINCT ON (s."athleteId")
-        s."athleteId" AS "athleteId",
-        s."endDate" AS "endDate",
-        s.status AS status,
+      WITH latest_payment AS (
+        SELECT DISTINCT ON (p."athleteId")
+          p."athleteId" AS aid,
+          p."endDate" AS end_date
+        FROM payments p
+        WHERE p."organizationId" = $1
+        ORDER BY p."athleteId", p."paymentDate" DESC NULLS LAST, p."createdAt" DESC
+      ),
+      latest_sub AS (
+        SELECT DISTINCT ON (s."athleteId")
+          s."athleteId" AS aid,
+          s."endDate" AS end_date
+        FROM subscriptions s
+        WHERE s."organizationId" = $1
+          AND s.status IN ($2, $3)
+        ORDER BY s."athleteId", s."createdAt" DESC
+      )
+      SELECT
+        a.id AS "athleteId",
         a."firstName" AS "firstName",
         a."lastName" AS "lastName",
-        a.phone AS phone
-      FROM subscriptions s
-      INNER JOIN athletes a
-        ON a.id = s."athleteId" AND a."organizationId" = s."organizationId"
-      WHERE s."organizationId" = $1
-        AND s.status IN ($2, $3)
-      ORDER BY s."athleteId", s."endDate" DESC
+        a.phone AS phone,
+        lp.end_date AS "paymentEnd",
+        ls.end_date AS "subEnd"
+      FROM athletes a
+      LEFT JOIN latest_payment lp ON lp.aid = a.id
+      LEFT JOIN latest_sub ls ON ls.aid = a.id
+      WHERE a."organizationId" = $1
+        AND COALESCE(lp.end_date, ls.end_date) IS NOT NULL
     `,
       [organizationId, SubscriptionStatus.ACTIVE, SubscriptionStatus.EXPIRED],
     );
 
+    const toYmd = (v: string | Date | null | undefined): string | null => {
+      if (v == null) return null;
+      if (typeof v === 'string') return v.slice(0, 10);
+      return (v as Date).toISOString().slice(0, 10);
+    };
+
     const out: AthleteDuePaymentDto[] = [];
     for (const r of rows) {
-      const end =
-        typeof r.endDate === 'string'
-          ? r.endDate.slice(0, 10)
-          : (r.endDate as Date).toISOString().slice(0, 10);
+      const end = toYmd(r.paymentEnd) ?? toYmd(r.subEnd);
+      if (!end) continue;
 
-      const expiredByStatus = r.status === SubscriptionStatus.EXPIRED;
-      const expiredByDate = end < today;
-      const isExpired = expiredByStatus || expiredByDate;
-
-      const isExpiringSoon =
-        r.status === SubscriptionStatus.ACTIVE && end >= today && end <= soon;
+      const isExpired = end < today;
+      const isExpiringSoon = !isExpired && end >= today && end <= soon;
 
       if (!isExpired && !isExpiringSoon) {
         continue;

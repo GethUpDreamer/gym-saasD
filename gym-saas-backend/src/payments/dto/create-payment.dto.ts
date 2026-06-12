@@ -1,32 +1,46 @@
 import {
   IsDateString,
-  IsEnum,
   IsInt,
+  IsNumber,
+  IsObject,
   IsOptional,
+  IsString,
   IsUUID,
+  MaxLength,
   Min,
 } from 'class-validator';
-import { PaymentMethod } from '../enums/payment-method.enum';
-import { PaymentStatus } from '../enums/payment-status.enum';
 
 export class CreatePaymentDto {
   @IsUUID('4')
   athleteId: string;
 
-  @IsUUID('4')
-  subscriptionId: string;
-
   @IsInt()
+  @Min(1)
+  months: number;
+
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
-  amountCents: number;
-
-  @IsDateString()
-  paymentDate: string;
-
-  @IsEnum(PaymentMethod)
-  method: PaymentMethod;
+  paidAmount: number;
 
   @IsOptional()
-  @IsEnum(PaymentStatus)
-  status?: PaymentStatus;
+  @IsDateString()
+  paymentDate?: string;
+
+  @IsOptional()
+  @IsDateString()
+  startDate?: string;
+
+  /** When set, overrides end of coverage (next payment / period end). Must be on or after startDate. */
+  @IsOptional()
+  @IsDateString()
+  endDate?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  note?: string;
+
+  @IsOptional()
+  @IsObject()
+  overridePrices?: Record<string, number>;
 }

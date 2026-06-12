@@ -69,6 +69,15 @@ export class PermissionsService {
     return required.every((k) => keys.has(k));
   }
 
+  async userHasAnyPermission(
+    user: User,
+    required: string[],
+  ): Promise<boolean> {
+    if (!required.length) return true;
+    const keys = await this.getPermissionKeysForUser(user);
+    return required.some((k) => keys.has(k));
+  }
+
   private async loadKeysFromAssignments(userId: string): Promise<Set<string>> {
     const rows = await this.userRoles.find({
       where: { userId },
@@ -102,6 +111,9 @@ export class PermissionsService {
           PermissionKeys.ATHLETE_VIEW,
           PermissionKeys.ATHLETE_EDIT,
           PermissionKeys.ATTENDANCE_CHECKIN,
+          PermissionKeys.PAYMENT_MANAGE,
+          PermissionKeys.PAYMENT_VIEW_SCHEDULE,
+          PermissionKeys.PAYMENT_EDIT_NEXT_PAYMENT,
         ]);
       case LegacyUserRole.STAFF:
         return new Set([
@@ -109,6 +121,7 @@ export class PermissionsService {
           PermissionKeys.CALENDAR_VIEW,
           PermissionKeys.ATHLETE_VIEW,
           PermissionKeys.ATTENDANCE_CHECKIN,
+          PermissionKeys.PAYMENT_VIEW_SCHEDULE,
         ]);
       default:
         return new Set<string>();

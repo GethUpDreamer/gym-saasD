@@ -59,7 +59,7 @@ export class OrgRbacController {
   }
 
   @Put('users/:userId/roles')
-  @Permissions(PermissionKeys.USERS_ASSIGN_ROLES)
+  @Permissions(PermissionKeys.USER_MANAGE)
   setUserRoles(
     @CurrentUser() user: User,
     @Param('userId', ParseUUIDPipe) userId: string,
@@ -73,7 +73,7 @@ export class OrgRbacController {
    * Restricted to users who can assign roles.
    */
   @Put('roles/:roleId/permissions')
-  @Permissions(PermissionKeys.USERS_ASSIGN_ROLES)
+  @Permissions(PermissionKeys.USER_MANAGE)
   setRolePermissions(
     @Param('roleId', ParseUUIDPipe) roleId: string,
     @Body() dto: AttachRolePermissionsDto,

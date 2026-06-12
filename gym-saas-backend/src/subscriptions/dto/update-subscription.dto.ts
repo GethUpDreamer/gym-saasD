@@ -1,4 +1,9 @@
-import { PartialType } from '@nestjs/mapped-types';
-import { CreateSubscriptionDto } from './create-subscription.dto';
+import { ArrayMinSize, ArrayUnique, IsArray, IsUUID } from 'class-validator';
 
-export class UpdateSubscriptionDto extends PartialType(CreateSubscriptionDto) {}
+export class UpdateSubscriptionDto {
+  @IsArray()
+  @ArrayUnique()
+  @ArrayMinSize(1)
+  @IsUUID('4', { each: true })
+  serviceIds: string[];
+}

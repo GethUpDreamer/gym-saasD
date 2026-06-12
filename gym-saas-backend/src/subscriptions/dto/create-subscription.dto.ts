@@ -1,18 +1,12 @@
-import { IsDateString, IsEnum, IsOptional, IsUUID } from 'class-validator';
-import { SubscriptionStatus } from '../enums/subscription-status.enum';
+import { ArrayMinSize, ArrayUnique, IsArray, IsUUID } from 'class-validator';
 
 export class CreateSubscriptionDto {
   @IsUUID('4')
   athleteId: string;
 
-  @IsUUID('4')
-  planId: string;
-
-  @IsOptional()
-  @IsDateString()
-  startDate?: string;
-
-  @IsOptional()
-  @IsEnum(SubscriptionStatus)
-  status?: SubscriptionStatus;
+  @IsArray()
+  @ArrayUnique()
+  @ArrayMinSize(1)
+  @IsUUID('4', { each: true })
+  serviceIds: string[];
 }

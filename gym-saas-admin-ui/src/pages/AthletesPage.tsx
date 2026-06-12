@@ -9,6 +9,7 @@ import { getApiErrorMessage } from '../services/api';
 import type { Athlete, AthleteDuePayment } from '../types/api';
 import { AddAthleteModal } from '../components/AddAthleteModal';
 import { useTranslation } from 'react-i18next';
+import { utcCalendarDaysUntilDue } from '../utils/due-payment';
 
 type ListFilter = 'all' | 'active' | 'due';
 
@@ -101,9 +102,6 @@ export default function AthletesPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div>
-          <p className="text-sm text-zinc-400">{t('athletesPage.subtitle')}</p>
-        </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <input
             value={query}
@@ -166,38 +164,52 @@ export default function AthletesPage() {
                 <th className="px-4 py-3 text-left">{t('athletesPage.colName')}</th>
                 <th className="px-4 py-3 text-left">{t('athletesPage.colPhone')}</th>
                 <th className="px-4 py-3 text-left">
-                  {t('athletesPage.colSubscriptionEnd')}
+                  {t('athletesPage.colNextPayment')}
                 </th>
                 <th className="px-4 py-3 text-left">{t('athletesPage.colPayment')}</th>
               </tr>
             </thead>
             <tbody>
-              {filteredDue.map((r) => (
-                <tr
-                  key={r.athleteId}
-                  className="cursor-pointer border-t border-zinc-800/60 bg-zinc-950 hover:bg-zinc-900/80"
-                  onClick={() => navigate(`/athletes/${r.athleteId}`)}
-                >
-                  <td className="px-4 py-3 font-medium text-zinc-100">{r.name}</td>
-                  <td className="px-4 py-3 text-zinc-300">{r.phone}</td>
-                  <td className="px-4 py-3 tabular-nums text-zinc-300">
-                    {new Date(`${r.subscriptionEndDate}T12:00:00.000Z`).toLocaleDateString()}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={
-                        r.status === 'EXPIRED'
-                          ? 'rounded-full bg-red-500/15 px-2 py-0.5 text-xs font-medium text-red-300'
-                          : 'rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-200'
-                      }
-                    >
-                      {r.status === 'EXPIRED'
-                        ? t('dashboard.paymentStatusExpired')
-                        : t('dashboard.paymentStatusExpiringSoon')}
-                    </span>
-                  </td>
-                </tr>
-              ))}
+              {filteredDue.map((r) => {
+                const delta = utcCalendarDaysUntilDue(r.subscriptionEndDate);
+                const relative =
+                  r.status === 'EXPIRED'
+                    ? delta < 0
+                      ? t('dashboard.dueRelativeOverdue', { count: Math.abs(delta) })
+                      : t('dashboard.duePassed')
+                    : delta === 0
+                      ? t('dashboard.dueRelativeToday')
+                      : t('dashboard.dueRelativeSoon', { count: delta });
+                return (
+                  <tr
+                    key={r.athleteId}
+                    className="cursor-pointer border-t border-zinc-800/60 bg-zinc-950 hover:bg-zinc-900/80"
+                    onClick={() => navigate(`/athletes/${r.athleteId}`)}
+                  >
+                    <td className="px-4 py-3 font-medium text-zinc-100">{r.name}</td>
+                    <td className="px-4 py-3 text-zinc-300">{r.phone}</td>
+                    <td className="px-4 py-3 text-zinc-300">
+                      <div className="tabular-nums">
+                        {new Date(`${r.subscriptionEndDate}T12:00:00.000Z`).toLocaleDateString()}
+                      </div>
+                      <div className="mt-0.5 text-xs text-zinc-500">{relative}</div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={
+                          r.status === 'EXPIRED'
+                            ? 'rounded-full bg-red-500/15 px-2 py-0.5 text-xs font-medium text-red-300'
+                            : 'rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-200'
+                        }
+                      >
+                        {r.status === 'EXPIRED'
+                          ? t('dashboard.paymentStatusExpired')
+                          : t('dashboard.paymentStatusExpiringSoon')}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
               {filteredDue.length === 0 ? (
                 <tr>
                   <td colSpan={4} className="px-4 py-8 text-center text-zinc-500">

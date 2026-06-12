@@ -1,13 +1,9 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
-  HttpCode,
-  HttpStatus,
   Param,
   ParseUUIDPipe,
-  Patch,
   Post,
   Query,
   UseGuards,
@@ -20,7 +16,6 @@ import { User } from '../users/entities/user.entity';
 import { UserRole } from '../users/enums/user-role.enum';
 import { CreateSubscriptionDto } from './dto/create-subscription.dto';
 import { ListSubscriptionsQueryDto } from './dto/list-subscriptions-query.dto';
-import { UpdateSubscriptionDto } from './dto/update-subscription.dto';
 import { SubscriptionsService } from './subscriptions.service';
 
 @Controller('subscriptions')
@@ -36,51 +31,31 @@ export class SubscriptionsController {
 
   @Get()
   @Roles(UserRole.ADMIN, UserRole.COACH, UserRole.STAFF)
-  findAll(
-    @CurrentUser() user: User,
-    @Query() query: ListSubscriptionsQueryDto,
-  ) {
-    return this.subscriptionsService.findAll(
-      user.organizationId,
-      query.athleteId,
-    );
+  findAll(@CurrentUser() user: User, @Query() query: ListSubscriptionsQueryDto) {
+    if (query.athleteId) {
+      return this.subscriptionsService.findByAthlete(
+        user.organizationId,
+        query.athleteId,
+      );
+    }
+    return this.subscriptionsService.findAll(user.organizationId);
   }
 
-  @Get('athletes/:athleteId/active')
+  @Get('athletes/:athleteId')
   @Roles(UserRole.ADMIN, UserRole.COACH, UserRole.STAFF)
-  findActiveForAthlete(
+  findByAthlete(
     @CurrentUser() user: User,
     @Param('athleteId', ParseUUIDPipe) athleteId: string,
   ) {
-    return this.subscriptionsService.findActiveForAthlete(
-      user.organizationId,
-      athleteId,
-    );
+    return this.subscriptionsService.findByAthlete(user.organizationId, athleteId);
   }
 
-  @Get(':id')
+  @Get(':athleteId')
   @Roles(UserRole.ADMIN, UserRole.COACH, UserRole.STAFF)
-  findOne(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
-    return this.subscriptionsService.findOne(user.organizationId, id);
-  }
-
-  @Patch(':id')
-  @Roles(UserRole.ADMIN, UserRole.COACH)
-  update(
+  findByAthleteLegacy(
     @CurrentUser() user: User,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateSubscriptionDto,
+    @Param('athleteId', ParseUUIDPipe) athleteId: string,
   ) {
-    return this.subscriptionsService.update(user.organizationId, id, dto);
-  }
-
-  @Delete(':id')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @Roles(UserRole.ADMIN, UserRole.COACH)
-  async remove(
-    @CurrentUser() user: User,
-    @Param('id', ParseUUIDPipe) id: string,
-  ) {
-    await this.subscriptionsService.remove(user.organizationId, id);
+    return this.subscriptionsService.findByAthlete(user.organizationId, athleteId);
   }
 }

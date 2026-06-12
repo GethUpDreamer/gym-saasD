@@ -18,6 +18,10 @@ import { PortalsModule } from './portals/portals.module';
 import { CategoriesModule } from './categories/categories.module';
 import { CalendarModule } from './calendar/calendar.module';
 import { RbacModule } from './rbac/rbac.module';
+import { RoleModule } from './roles/roles.module';
+import { PermissionModule } from './permissions/permissions.module';
+import { ServicesCatalogModule } from './services/services.module';
+import { AthleteCategoriesModule } from './athlete-categories/athlete-categories.module';
 
 @Module({
   imports: [
@@ -37,6 +41,10 @@ import { RbacModule } from './rbac/rbac.module';
     PortalsModule,
     CategoriesModule,
     RbacModule,
+    RoleModule,
+    PermissionModule,
+    ServicesCatalogModule,
+    AthleteCategoriesModule,
     CalendarModule,
   ],
   controllers: [AppController],

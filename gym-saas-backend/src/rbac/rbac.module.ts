@@ -30,6 +30,6 @@ import { RbacService } from './rbac.service';
     RbacService,
     RbacSeedService,
   ],
-  exports: [PermissionsService, PermissionGuard, TypeOrmModule],
+  exports: [PermissionsService, PermissionGuard, RbacService, TypeOrmModule],
 })
 export class RbacModule {}

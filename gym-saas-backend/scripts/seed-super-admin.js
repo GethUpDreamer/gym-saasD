@@ -1,4 +1,8 @@
 /* eslint-disable no-console */
+/**
+ * Manual DB seed (no Nest). For normal runs, `SystemUsersSeedService` also seeds
+ * super admin + org admin on API boot when SYSTEM_USERS_SEED_ON_BOOT is not "false".
+ */
 const bcrypt = require('bcrypt');
 const { Client } = require('pg');
 const crypto = require('crypto');

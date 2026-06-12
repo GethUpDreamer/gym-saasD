@@ -14,15 +14,39 @@ export class Payment extends BaseEntityWithOrg {
   @JoinColumn({ name: 'athleteId' })
   athlete: Athlete;
 
-  @ManyToOne(() => Subscription, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => Subscription, { onDelete: 'SET NULL', nullable: true })
   @JoinColumn({ name: 'subscriptionId' })
-  subscription: Subscription;
+  subscription: Subscription | null;
+
+  @Column({ type: 'numeric', precision: 10, scale: 2, default: '0.00' })
+  totalAmount: string;
+
+  @Column({ type: 'numeric', precision: 10, scale: 2, default: '0.00' })
+  paidAmount: string;
+
+  @Column({ type: 'numeric', precision: 10, scale: 2, default: '0.00' })
+  remainingAmount: string;
+
+  @Column({ type: 'int', default: 1 })
+  months: number;
 
   @Column({ type: 'int' })
   amountCents: number;
 
   @Column({ type: 'date' })
   paymentDate: string;
+
+  @Column({ type: 'date' })
+  startDate: string;
+
+  @Column({ type: 'date' })
+  endDate: string;
+
+  @Column({ type: 'text', nullable: true })
+  note: string | null;
+
+  @Column({ type: 'jsonb', nullable: true })
+  overridePrices: Record<string, number> | null;
 
   @Column({ type: 'enum', enum: PaymentMethod })
   method: PaymentMethod;

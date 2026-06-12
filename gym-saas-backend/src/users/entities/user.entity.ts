@@ -7,6 +7,9 @@ import { UserRole } from '../enums/user-role.enum';
 @Entity('users')
 @Unique('UQ_users_organization_email', ['organizationId', 'email'])
 export class User extends BaseEntityWithOrg {
+  @Column({ type: 'varchar', length: 160, default: '' })
+  name: string;
+
   @Column({ type: 'varchar', length: 320 })
   email: string;
 
