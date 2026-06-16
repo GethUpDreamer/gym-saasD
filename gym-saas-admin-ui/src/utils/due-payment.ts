@@ -12,3 +12,15 @@ export function utcCalendarDaysUntilDue(dueYmd: string): number {
   };
   return Math.round((parse(dueYmd) - parse(today)) / 86400000);
 }
+
+/** Matches backend due-payments: overdue or within 5 UTC calendar days. */
+export type AthletePaymentDueStatus = 'EXPIRED' | 'EXPIRING_SOON';
+
+export function athletePaymentDueStatus(
+  dueYmd: string,
+): AthletePaymentDueStatus | null {
+  const days = utcCalendarDaysUntilDue(dueYmd);
+  if (days < 0) return 'EXPIRED';
+  if (days <= 5) return 'EXPIRING_SOON';
+  return null;
+}
